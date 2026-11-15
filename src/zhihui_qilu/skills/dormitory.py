@@ -11,7 +11,12 @@ from zhihui_qilu.dormitory_models import (
     ScheduleEvent,
     SharedExpense,
 )
-from zhihui_qilu.dormitory_service import DormitoryService, ScheduleCoordinator, TimetableParser
+from zhihui_qilu.dormitory_service import (
+    DormitoryService,
+    ScheduleCoordinator,
+    TimetableParseError,
+    TimetableParser,
+)
 from zhihui_qilu.skills.base import BaseSkill
 
 
@@ -30,7 +35,16 @@ class DormitorySkill(BaseSkill):
         """Dispatch the bounded Task 3 operations from typed request payloads."""
         action = str(request.payload.get("action", ""))
         if action == "parse_text_timetable":
-            events = self._parser.parse_text(request.text)
+            # 解析失败是用户输入问题，不是服务器故障：回一句能照着改的提示，
+            # 别让 500 冒到界面上——现场粘错一段就白屏最难解释。
+            try:
+                events = self._parser.parse_text(request.text)
+            except TimetableParseError as exc:
+                return AgentResponse(
+                    success=False,
+                    message="这段文本没解析出课程。每行按「2026-09-01 08:20-09:05 高等数学 @ A101」写，或改用课表面板的导入。",
+                    data={"detail": str(exc)},
+                )
             return AgentResponse(success=True, message="课表解析完成", data={"events": [event.model_dump(mode="json") for event in events]})
         if action == "settle_expenses":
             expenses = [SharedExpense.model_validate(item) for item in request.payload.get("expenses", [])]
