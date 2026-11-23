@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, computed, nextTick } from 'vue'
+import { onBeforeUnmount, onMounted, ref, computed, nextTick, watch } from 'vue'
 import { 
   PhBookOpenText, PhChatCircleDots, PhFirstAid, PhFlowerLotus, PhLockKey, 
   PhPaperPlaneTilt, PhWind, PhWarning, PhNotebook,
@@ -1196,6 +1196,19 @@ function generatePDF() {
   setTimeout(() => printWindow.print(), 500)
 }
 
+function loadStaffPanels() {
+  void fetchAlerts()
+  void fetchBookings()
+  const stored = readStoredText('zhq-talk-ledger')
+  if (stored) {
+    try {
+      talkEntries.value = JSON.parse(stored)
+    } catch {
+      talkEntries.value = []
+    }
+  }
+}
+
 onMounted(() => {
   fetchWall()
   breathLog.value = readBreathLog()
@@ -1209,17 +1222,14 @@ onMounted(() => {
     void loadSelfCheck()
   }
   if (isStaff.value) {
-    fetchAlerts()
-    fetchBookings()
-    const stored = readStoredText('zhq-talk-ledger')
-    if (stored) {
-      try {
-        talkEntries.value = JSON.parse(stored)
-      } catch {
-        talkEntries.value = []
-      }
-    }
+    loadStaffPanels()
   }
+})
+
+// 现场演示的走法：先以学生身份看四题自评，再切到辅导员看预警。
+// 切身份不会重新挂载组件，只靠 onMounted 取数会让预警面板一直停在「暂无」。
+watch(isStaff, (staff) => {
+  if (staff) loadStaffPanels()
 })
 
 onBeforeUnmount(() => clearBreathTimer())

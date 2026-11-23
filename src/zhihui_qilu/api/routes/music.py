@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 import time
 from typing import Any
@@ -278,14 +279,27 @@ async def _gd_url(
                 return None
             picked = found
             source = str(picked.get("source") or "netease")
-            resolve = await client.get(
-                _GD_BASE,
-                params={"types": "url", "source": source, "id": picked.get("id"), "br": br},
-            )
-            if resolve.status_code >= 400:
-                return None
-            payload = resolve.json() or {}
-            url = str(payload.get("url") or "")
+            # 聚合源会间歇性回 503（前面挡着 nginx），同一首歌隔一秒再请求通常就过；
+            # 不重试的话这一跳直接判失败，用户只看到「所有音源都没取到」。
+            for attempt in range(3):
+                try:
+                    resolve = await client.get(
+                        _GD_BASE,
+                        params={"types": "url", "source": source, "id": picked.get("id"), "br": br},
+                    )
+                except httpx.HTTPError:
+                    if attempt < 2:
+                        await asyncio.sleep(0.8)
+                        continue
+                    return None
+                if resolve.status_code >= 500 and attempt < 2:
+                    await asyncio.sleep(0.8)
+                    continue
+                if resolve.status_code >= 400:
+                    return None
+                payload = resolve.json() or {}
+                url = str(payload.get("url") or "")
+                break
             if not url.startswith("http"):
                 return None
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
