@@ -1,31 +1,49 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
+import {
+  PhBroom,
+  PhCalendarDots,
+  PhCamera,
+  PhChalkboardTeacher,
+  PhChartBar,
+  PhClipboardText,
+  PhMapPin,
+  PhPlus,
+  PhReceipt,
+  PhUploadSimple,
+  PhWarningCircle,
+  PhX,
+} from '@phosphor-icons/vue'
 import { command, requestJson } from '../api'
 
-// 课程颜色映射
+function scrollToSection(sectionId: string) {
+  document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+// 课程颜色映射（齐鲁书案雅致矿物色系，兼顾区分度与宣纸协调度）
 const courseColors: Record<string, { bg: string, border: string, text: string }> = {
-  '数字图像处理': { bg: '#e3f2fd', border: '#2196f3', text: '#1565c0' },
-  '计算机网络原理': { bg: '#e8f5e9', border: '#4caf50', text: '#2e7d32' },
-  '大学生就业指导': { bg: '#fff3e0', border: '#ff9800', text: '#e65100' },
-  '计算机图形学': { bg: '#f3e5f5', border: '#9c27b0', text: '#7b1fa2' },
-  '现代优化理论与应用': { bg: '#e0f7fa', border: '#00bcd4', text: '#00838f' },
-  '世界电影艺术赏析与多元文化理解': { bg: '#fce4ec', border: '#e91e63', text: '#c2185b' },
-  '世界电影艺术赏析': { bg: '#fce4ec', border: '#e91e63', text: '#c2185b' },
-  '机器学习': { bg: '#f1f8e9', border: '#8bc34a', text: '#558b2f' },
-  '算法分析与设计': { bg: '#ede7f6', border: '#673ab7', text: '#4527a0' },
-  '形势与政策': { bg: '#fff8e1', border: '#ffc107', text: '#f57f17' },
+  '数字图像处理': { bg: '#e6eff3', border: '#386d82', text: '#1d495b' },
+  '计算机网络原理': { bg: '#e4f0ea', border: '#357b6e', text: '#1b5349' },
+  '大学生就业指导': { bg: '#f8efe0', border: '#c48d3b', text: '#774f13' },
+  '计算机图形学': { bg: '#edeaf4', border: '#6c5c94', text: '#423564' },
+  '现代优化理论与应用': { bg: '#e3f1f0', border: '#2e7d7b', text: '#1a5352' },
+  '世界电影艺术赏析与多元文化理解': { bg: '#f7e9e6', border: '#c25b49', text: '#7d2f22' },
+  '世界电影艺术赏析': { bg: '#f7e9e6', border: '#c25b49', text: '#7d2f22' },
+  '机器学习': { bg: '#eaf1e4', border: '#5c8442', text: '#355421' },
+  '算法分析与设计': { bg: '#e8ecf4', border: '#4b6391', text: '#2a3e66' },
+  '形势与政策': { bg: '#f6f1df', border: '#b79136', text: '#6e5415' },
 }
 
 // 默认颜色（当课程不在映射中时使用）
 const defaultColors = [
-  { bg: '#e3f2fd', border: '#2196f3', text: '#1565c0' },
-  { bg: '#e8f5e9', border: '#4caf50', text: '#2e7d32' },
-  { bg: '#fff3e0', border: '#ff9800', text: '#e65100' },
-  { bg: '#f3e5f5', border: '#9c27b0', text: '#7b1fa2' },
-  { bg: '#e0f7fa', border: '#00bcd4', text: '#00838f' },
-  { bg: '#fce4ec', border: '#e91e63', text: '#c2185b' },
-  { bg: '#f1f8e9', border: '#8bc34a', text: '#558b2f' },
-  { bg: '#ede7f6', border: '#673ab7', text: '#4527a0' },
+  { bg: '#e6eff3', border: '#386d82', text: '#1d495b' },
+  { bg: '#e4f0ea', border: '#357b6e', text: '#1b5349' },
+  { bg: '#f8efe0', border: '#c48d3b', text: '#774f13' },
+  { bg: '#edeaf4', border: '#6c5c94', text: '#423564' },
+  { bg: '#e3f1f0', border: '#2e7d7b', text: '#1a5352' },
+  { bg: '#f7e9e6', border: '#c25b49', text: '#7d2f22' },
+  { bg: '#eaf1e4', border: '#5c8442', text: '#355421' },
+  { bg: '#e8ecf4', border: '#4b6391', text: '#2a3e66' },
 ]
 
 // 获取课程颜色
@@ -1514,24 +1532,36 @@ function getDayOfWeek(dateStr: string) {
 
 <template>
   <section class="dorm-page">
-    <header class="dorm-head">
-      <div>
-        <p class="eyebrow">生活协同 / 宿舍与日程</p>
+    <header class="dorm-head dorm-folio-head">
+      <div class="dorm-head-copy">
         <h1>课表、账目、<em>值日安排。</em></h1>
+        <p>所有建议只生成草案，调班与转账仍由宿舍成员最终确认。</p>
       </div>
-      <p>所有建议只生成草案，调班与转账仍由成员确认。</p>
+      <nav class="dorm-jump-bar" aria-label="宿舍模块快捷导航">
+        <button type="button" @click="scrollToSection('dorm-timetable')"><PhCalendarDots :size="15" weight="duotone" /> 课表与行程</button>
+        <button type="button" @click="scrollToSection('dorm-duty')"><PhBroom :size="15" weight="duotone" /> 值日排班</button>
+        <button type="button" @click="scrollToSection('dorm-split')"><PhReceipt :size="15" weight="duotone" /> AA 与美好</button>
+        <button type="button" @click="scrollToSection('dorm-monthly')"><PhChartBar :size="15" weight="duotone" /> 本月消费</button>
+        <button type="button" @click="scrollToSection('dorm-inspect')"><PhClipboardText :size="15" weight="duotone" /> 检查反馈</button>
+      </nav>
     </header>
     
     <p v-if="error" class="inline-error page-error">{{ error }}</p>
     
     <!-- 课表与行程 -->
-    <article class="timetable-panel">
-      <p class="micro">01 / 课表与行程</p>
+    <article id="dorm-timetable" class="timetable-panel dorm-section">
+      <header class="dorm-sec-head">
+        <span class="dorm-sec-icon"><PhCalendarDots :size="18" weight="duotone" /></span>
+        <div>
+          <h2>课表与行程</h2>
+          <p class="panel-sub">支持粘贴文本或上传教务文件/课表截图，解析后自动按大课排入周视图。</p>
+        </div>
+      </header>
       
       <!-- 解析模式切换 -->
       <div class="parse-mode-switch">
         <button :class="{ active: parseMode === 'text' }" @click="parseMode = 'text'">文本输入</button>
-        <button :class="{ active: parseMode === 'file' }" @click="parseMode = 'file'">文件上传</button>
+        <button :class="{ active: parseMode === 'file' }" @click="parseMode = 'file'">文件 / 截图上传</button>
       </div>
       
       <!-- 文本输入模式 -->
@@ -1549,16 +1579,18 @@ function getDayOfWeek(dateStr: string) {
       <div v-else class="file-upload-section">
         <div class="upload-area" :class="{ dragover }" @drop="handleDrop" @dragover="handleDragOver" @dragleave="handleDragLeave" @click="triggerFileInput">
           <input ref="fileInput" type="file" accept=".txt,.csv,.xlsx,.xls,.ics,.png,.jpg,.jpeg,.bmp" style="display: none" @change="handleFileSelect">
-          <div class="upload-icon">📁</div>
-          <p class="upload-text">{{ uploadProgress || '点击或拖拽文件到此处上传' }}</p>
+          <div class="upload-icon-svg"><PhUploadSimple :size="28" weight="duotone" /></div>
+          <p class="upload-text">{{ uploadProgress || '点击或拖拽课表文件 / 截图到此处上传' }}</p>
           <p class="upload-hint">支持 .txt .csv .xlsx .xls .ics .png .jpg（PDF 解析尚未接入）</p>
         </div>
       </div>
       
       <!-- 添加行程按钮 -->
       <div class="add-event-section">
-        <button class="ink-button" @click="showAddForm = !showAddForm">
-          {{ showAddForm ? '取消添加' : '+ 添加自定义行程' }}
+        <button class="soft-button dorm-inline-btn" @click="showAddForm = !showAddForm">
+          <PhX v-if="showAddForm" :size="15" />
+          <PhPlus v-else :size="15" />
+          <span>{{ showAddForm ? '取消添加' : '添加自定义行程' }}</span>
         </button>
       </div>
       
@@ -1585,7 +1617,7 @@ function getDayOfWeek(dateStr: string) {
       
       <!-- 时间重叠提醒：同一门课的连续小节不算冲突 -->
       <div v-if="clashInfo.pairs.length" class="dormx-clash-banner">
-        <p class="dormx-clash-title">⚠ 检测到 {{ clashInfo.pairs.length }} 处时间重叠</p>
+        <p class="dormx-clash-title"><PhWarningCircle :size="15" weight="fill" /> 检测到 {{ clashInfo.pairs.length }} 处时间重叠</p>
         <ul class="dormx-clash-list">
           <li v-for="pair in clashInfo.pairs.slice(0, 5)" :key="pair.key">
             {{ pair.day }} · {{ pair.first }} {{ pair.firstRange }} × {{ pair.second }} {{ pair.secondRange }}
@@ -1625,14 +1657,14 @@ function getDayOfWeek(dateStr: string) {
                   <div
                     v-if="!block.firstCells[day].empty"
                     class="event-cell"
-                    :style="{ backgroundColor: block.firstCells[day].bg, borderLeft: '4px solid ' + block.firstCells[day].border }"
+                    :style="{ backgroundColor: block.firstCells[day].bg, borderLeft: '3px solid ' + block.firstCells[day].border }"
                   >
                     <div class="event-title" :style="{ color: block.firstCells[day].text }">
                       {{ block.firstCells[day].title }}<span v-if="block.firstCells[day].continuation" class="event-continued">（续）</span>
                     </div>
                     <div class="event-info">
-                      <span v-if="block.firstCells[day].location">📍{{ block.firstCells[day].location }}</span>
-                      <span v-if="block.firstCells[day].teacher">👨‍🏫{{ block.firstCells[day].teacher }}</span>
+                      <span v-if="block.firstCells[day].location" class="ev-meta"><PhMapPin :size="11" weight="bold" />{{ block.firstCells[day].location }}</span>
+                      <span v-if="block.firstCells[day].teacher" class="ev-meta"><PhChalkboardTeacher :size="11" weight="bold" />{{ block.firstCells[day].teacher }}</span>
                     </div>
                     <button
                       v-if="block.firstCells[day].customId !== null && !block.firstCells[day].continuation"
@@ -1657,14 +1689,14 @@ function getDayOfWeek(dateStr: string) {
                     <div
                       v-if="!block.secondCells[day].empty"
                       class="event-cell"
-                      :style="{ backgroundColor: block.secondCells[day].bg, borderLeft: '4px solid ' + block.secondCells[day].border }"
+                      :style="{ backgroundColor: block.secondCells[day].bg, borderLeft: '3px solid ' + block.secondCells[day].border }"
                     >
                       <div class="event-title" :style="{ color: block.secondCells[day].text }">
                         {{ block.secondCells[day].title }}<span v-if="block.secondCells[day].continuation" class="event-continued">（续）</span>
                       </div>
                       <div class="event-info">
-                        <span v-if="block.secondCells[day].location">📍{{ block.secondCells[day].location }}</span>
-                        <span v-if="block.secondCells[day].teacher">👨‍🏫{{ block.secondCells[day].teacher }}</span>
+                        <span v-if="block.secondCells[day].location" class="ev-meta"><PhMapPin :size="11" weight="bold" />{{ block.secondCells[day].location }}</span>
+                        <span v-if="block.secondCells[day].teacher" class="ev-meta"><PhChalkboardTeacher :size="11" weight="bold" />{{ block.secondCells[day].teacher }}</span>
                       </div>
                       <button
                         v-if="block.secondCells[day].customId !== null && !block.secondCells[day].continuation"
@@ -1684,10 +1716,14 @@ function getDayOfWeek(dateStr: string) {
     </article>
 
     <!-- 值日排班 + 冲突检测 -->
-    <article class="timetable-panel">
-      <p class="micro">02 / 值日排班</p>
-      <h2>一周值日先排好，再让课表说话。</h2>
-      <p class="panel-sub">默认时段 20:00–21:00；排班存在本机，检查冲突时会把值日与当天课表比对。</p>
+    <article id="dorm-duty" class="timetable-panel dorm-section">
+      <header class="dorm-sec-head">
+        <span class="dorm-sec-icon"><PhBroom :size="18" weight="duotone" /></span>
+        <div>
+          <h2>一周值日先排好，再让课表说话。</h2>
+          <p class="panel-sub">默认时段 20:00–21:00；排班存在本机，检查冲突时会把值日与当天课表比对。</p>
+        </div>
+      </header>
 
       <label class="dormx-owner-row">
         <span class="dormx-owner-label">这份课表属于</span>
@@ -1761,10 +1797,14 @@ function getDayOfWeek(dateStr: string) {
     </article>
 
     <!-- 公用记账 + 美好记录 -->
-    <article class="split-panel">
-      <p class="micro">03 / 公用记账 · 美好记录</p>
-      <h2>算清每一笔，也记下当时的美好。</h2>
-      <p class="panel-sub">记账只是顺手的事；真正想留下的是「那天我们为什么花这笔钱」。</p>
+    <article id="dorm-split" class="split-panel dorm-section">
+      <header class="dorm-sec-head">
+        <span class="dorm-sec-icon"><PhReceipt :size="18" weight="duotone" /></span>
+        <div>
+          <h2>算清每一笔，也记下当时的美好。</h2>
+          <p class="panel-sub">记账只是顺手的事；真正想留下的是「那天我们为什么花这笔钱」。</p>
+        </div>
+      </header>
 
       <div class="form-row">
         <label>这次是干啥<input v-model="purpose" placeholder="如：一起买的西瓜 / 生日蛋糕 / 熬夜补给" /></label>
@@ -1776,7 +1816,10 @@ function getDayOfWeek(dateStr: string) {
       </div>
 
       <div class="memory-photo-row">
-        <button class="soft-button" @click="photoInput?.click()">📷 添加照片</button>
+        <button class="soft-button dorm-inline-btn" @click="photoInput?.click()">
+          <PhCamera :size="16" weight="duotone" />
+          <span>添加照片</span>
+        </button>
         <input ref="photoInput" type="file" accept="image/*" multiple class="memory-photo-input" @change="handlePhotoSelect">
         <span class="photo-hint">最多 {{ MAX_PHOTOS_PER_RECORD }} 张，自动压缩后存在本机</span>
       </div>
@@ -1851,10 +1894,14 @@ function getDayOfWeek(dateStr: string) {
     </article>
 
     <!-- 本月消费：纯 CSS 条形图，不引图表库 -->
-    <article class="timetable-panel">
-      <p class="micro">04 / 本月消费</p>
-      <h2>这个月，钱花在哪一类。</h2>
-      <p class="panel-sub">按记账时的描述粗分五类，只统计本月；每算一笔 AA 就自动多一条流水。</p>
+    <article id="dorm-monthly" class="timetable-panel dorm-section">
+      <header class="dorm-sec-head">
+        <span class="dorm-sec-icon"><PhChartBar :size="18" weight="duotone" /></span>
+        <div>
+          <h2>这个月，钱花在哪一类。</h2>
+          <p class="panel-sub">按记账时的描述粗分五类，只统计本月；每算一笔 AA 就自动多一条流水。</p>
+        </div>
+      </header>
 
       <div v-if="monthlyExpenses.length" class="dormx-month">
         <div class="dormx-month-head">
@@ -1880,13 +1927,17 @@ function getDayOfWeek(dateStr: string) {
     </div>
 
     <!-- 检查反馈 · 典型问题汇总 -->
-    <article class="inspection-panel">
-      <p class="micro">05 / 检查反馈 · 典型问题</p>
-      <h2>把一次检查，写成五句话。</h2>
-      <p class="panel-sub">
-        卫生、安全秩序、作息规律、关系调适、文明习惯五项，每项三档。不打分、不排名，
-        每一条都给一个具体动作——命题二的原话是「避免简单通报批评」。
-      </p>
+    <article id="dorm-inspect" class="inspection-panel dorm-section">
+      <header class="dorm-sec-head">
+        <span class="dorm-sec-icon"><PhClipboardText :size="18" weight="duotone" /></span>
+        <div>
+          <h2>把一次检查，写成五句话。</h2>
+          <p class="panel-sub">
+            卫生、安全秩序、作息规律、关系调适、文明习惯五项，每项三档。不打分、不排名，
+            每一条都给一个具体动作——命题二的原话是「避免简单通报批评」。
+          </p>
+        </div>
+      </header>
 
       <div class="inspect-form">
         <label class="inspect-dorm">宿舍<input v-model="inspectDorm" placeholder="文渊楼 3-502"></label>
@@ -1963,18 +2014,130 @@ function getDayOfWeek(dateStr: string) {
 </template>
 
 <style scoped>
+/* ==================== 宿舍页头与快捷跳转 ==================== */
+.dorm-folio-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.dorm-head-copy {
+  display: grid;
+  gap: 6px;
+}
+
+.dorm-head-copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.dorm-jump-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dorm-jump-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--navy);
+  font-size: 0.8rem;
+  font-weight: 600;
+  box-shadow: 0 4px 12px -8px rgba(23, 63, 67, 0.16);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.dorm-jump-bar button:hover {
+  background: var(--green-soft);
+  border-color: var(--green);
+  transform: translateY(-1px);
+}
+
+.dorm-section {
+  scroll-margin-top: 84px;
+  margin-bottom: 18px;
+}
+
+.dorm-sec-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px dashed rgba(23, 63, 67, 0.14);
+}
+
+.dorm-sec-icon {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--green-soft);
+  color: var(--navy);
+  margin-top: 2px;
+}
+
+.dorm-sec-head h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.38rem;
+  font-weight: 500;
+  color: var(--navy);
+  line-height: 1.25;
+}
+
+.dorm-sec-head .panel-sub {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.upload-icon-svg {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--green-soft);
+  color: var(--navy);
+}
+
+.dorm-inline-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ev-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
 /* ==================== 课表时间重叠 ==================== */
 .dormx-clash-banner {
   margin-top: 18px;
   padding: 12px 14px;
   border: 1px solid #f0c4bd;
-  border-left: 4px solid #d8614d;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #fdf2ef;
 }
 
 .dormx-clash-title {
   margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 13px;
   font-weight: 700;
   color: #9e3030;

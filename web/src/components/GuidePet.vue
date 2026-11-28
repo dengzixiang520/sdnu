@@ -126,7 +126,21 @@ function clampPosition(x: number, y: number) {
   const height = pet.value?.offsetHeight ?? 200
   return { x: Math.max(8, Math.min(x, window.innerWidth - width - 8)), y: Math.max(64, Math.min(y, window.innerHeight - height - 8)) }
 }
-function savePosition() { localStorage.setItem('zhihui-guide-position-v3', JSON.stringify(position.value)) }
+function defaultCornerPosition() {
+  const width = pet.value?.offsetWidth ?? 168
+  const height = pet.value?.offsetHeight ?? 208
+  return clampPosition(window.innerWidth - width - 16, window.innerHeight - height - 16)
+}
+let hasCustomPosition = false
+function savePosition() {
+  hasCustomPosition = true
+  localStorage.setItem('zhihui-guide-position-v3', JSON.stringify({
+    x: position.value.x,
+    y: position.value.y,
+    vw: window.innerWidth,
+    vh: window.innerHeight,
+  }))
+}
 
 // ---------- 注视感 ----------
 function updateLook(clientX: number, clientY: number) {
@@ -295,8 +309,22 @@ function setState(next: PetState) {
 
 function restorePosition() {
   const stored = localStorage.getItem('zhihui-guide-position-v3') ?? localStorage.getItem('zhihui-guide-position-v2')
-  if (stored) { try { const parsed = JSON.parse(stored) as { x: number; y: number }; position.value = clampPosition(parsed.x, parsed.y); return } catch { /* use default */ } }
-  position.value = clampPosition(window.innerWidth - 190, window.innerHeight - 250)
+  if (stored) {
+    try {
+      const parsed = JSON.parse(stored) as { x: number; y: number; vw?: number; vh?: number }
+      // 仅当保存时的视口尺寸与当前接近时恢复绝对坐标，避免窄屏坐标在宽屏下落在页面正中央
+      if (parsed.vw && Math.abs(parsed.vw - window.innerWidth) > 220) {
+        hasCustomPosition = false
+        position.value = defaultCornerPosition()
+        return
+      }
+      hasCustomPosition = true
+      position.value = clampPosition(parsed.x, parsed.y)
+      return
+    } catch { /* use default */ }
+  }
+  hasCustomPosition = false
+  position.value = defaultCornerPosition()
 }
 function scheduleIdle() {
   window.clearTimeout(idleTimer)
@@ -307,7 +335,9 @@ function scheduleIdle() {
     scheduleIdle()
   }, 8000 + Math.random() * 7000)
 }
-function handleResize() { position.value = clampPosition(position.value.x, position.value.y) }
+function handleResize() {
+  position.value = hasCustomPosition ? clampPosition(position.value.x, position.value.y) : defaultCornerPosition()
+}
 function openFromPage() { if (minimized.value) minimized.value = false; if (!open.value) void toggleDialog() }
 watch(() => route.fullPath, () => { open.value = false; cardOpen.value = false; scheduleIdle() })
 onMounted(() => {

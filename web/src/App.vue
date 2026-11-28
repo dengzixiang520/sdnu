@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
-import { PhSignOut } from '@phosphor-icons/vue'
+import { PhPause, PhPlay, PhSignOut } from '@phosphor-icons/vue'
 import AppSidebar from './components/AppSidebar.vue'
 import DemoTour from './components/DemoTour.vue'
+import DeskBackdropCanvas from './components/DeskBackdropCanvas.vue'
 import GuidePet from './components/GuidePet.vue'
 import { logoutAccount } from './api'
 import { useIdentity, type WebRole } from './identity'
@@ -12,6 +13,29 @@ const route = useRoute()
 const router = useRouter()
 const { identity, update, clearSession } = useIdentity()
 const backendOnline = ref<boolean | null>(null)
+const BACKDROP_MOTION_KEY = 'zhq-backdrop-motion'
+
+function loadBackdropMotion(): boolean {
+  try {
+    const saved = localStorage.getItem(BACKDROP_MOTION_KEY)
+    if (saved === 'on') return true
+    if (saved === 'off') return false
+  } catch {
+    // ignore storage failures
+  }
+  return !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+const backdropMotion = ref(loadBackdropMotion())
+
+function toggleBackdropMotion() {
+  backdropMotion.value = !backdropMotion.value
+  try {
+    localStorage.setItem(BACKDROP_MOTION_KEY, backdropMotion.value ? 'on' : 'off')
+  } catch {
+    // ignore storage failures
+  }
+}
 
 const isPublicPage = computed(() => Boolean(route.meta.public))
 
@@ -55,6 +79,7 @@ onMounted(checkBackend)
     FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
     -->
     <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <DeskBackdropCanvas :animate="backdropMotion" />
     <div class="app-shell">
       <AppSidebar />
       <div class="workspace">
@@ -64,6 +89,18 @@ onMounted(checkBackend)
             <strong>{{ route.meta.title ?? '今日概览' }}</strong>
           </div>
           <div class="topbar-actions">
+            <button
+              class="motion-toggle"
+              :class="{ active: backdropMotion }"
+              type="button"
+              :aria-pressed="backdropMotion"
+              :title="backdropMotion ? '暂停背景山水长卷轮转' : '开启背景山水长卷轮转'"
+              @click="toggleBackdropMotion"
+            >
+              <PhPause v-if="backdropMotion" :size="14" weight="bold" />
+              <PhPlay v-else :size="14" weight="fill" />
+              <span>{{ backdropMotion ? '画卷流转' : '画卷静止' }}</span>
+            </button>
             <button class="service-state" type="button" title="重新检测后端服务" @click="checkBackend">
               <i :class="{ online: backendOnline === true, offline: backendOnline === false }"></i>
               {{ backendOnline === null ? '检测服务' : backendOnline ? '服务正常' : '后端离线' }}
@@ -107,24 +144,50 @@ onMounted(checkBackend)
 </template>
 
 <style scoped>
-.logout-btn {
-  min-height: 36px;
+.motion-toggle {
+  min-height: 34px;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.42rem 0.72rem;
-  color: #465d5a;
-  background: #f1f4ee;
-  border: 1px solid #d5dfd9;
+  padding: 0.35rem 0.72rem;
+  color: #556a66;
+  background: var(--paper-warm, #f8f5ec);
+  border: 1px solid rgba(23, 63, 67, 0.16);
   border-radius: 9px;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.motion-toggle.active {
+  color: #173f43;
+  background: #e5f1eb;
+  border-color: rgba(53, 123, 110, 0.34);
+}
+
+.motion-toggle:hover {
+  background: #dcece4;
+  border-color: rgba(53, 123, 110, 0.45);
+}
+
+.logout-btn {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.72rem;
+  color: #465d5a;
+  background: var(--paper-warm, #f8f5ec);
+  border: 1px solid rgba(23, 63, 67, 0.16);
+  border-radius: 9px;
+  font-size: 0.78rem;
   font-weight: 600;
   transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
 .logout-btn:hover {
-  color: #9e3030;
-  background: #fdeeea;
-  border-color: #ecc5bc;
+  color: #a53c30;
+  background: #fdf1ee;
+  border-color: rgba(180, 59, 55, 0.32);
 }
 </style>

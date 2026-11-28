@@ -3,14 +3,20 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   PhArrowRight,
+  PhArrowUpRight,
+  PhBookOpenText,
+  PhBooks,
   PhCalendarDots,
   PhChatsCircle,
   PhCheckCircle,
   PhCircle,
   PhClock,
+  PhFileText,
   PhGraduationCap,
   PhHeart,
   PhListChecks,
+  PhRocketLaunch,
+  PhSparkle,
   PhStar,
 } from '@phosphor-icons/vue'
 import { command, feedbackSummary, requestJson } from '../api'
@@ -153,11 +159,50 @@ function getGreeting(date: Date): string {
   return '夜深了，注意休息'
 }
 
-const capabilities = [
-  { path: '/wellbeing', no: '01', title: '记录心情', detail: '心情打卡、环境音与辅导员寄语', status: '可用' },
-  { path: '/dormitory', no: '02', title: '协调宿舍', detail: '课表导入、AA 分摊、值日冲突', status: '可用' },
-  { path: '/academic', no: '03', title: '准备复试', detail: '模拟提问、五维评估、笔记整理', status: '可用' },
-  { path: '/innovation', no: '04', title: '推进竞赛', detail: '赛事提交、组队匹配、申报大纲', status: '可用' },
+/** 传统十二时辰：给书案罗盘增添东方时间刻度 */
+function getShichen(date: Date): string {
+  const names = ['子时', '丑时', '寅时', '卯时', '辰时', '巳时', '午时', '未时', '申时', '酉时', '戌时', '亥时']
+  const idx = Math.floor(((date.getHours() + 1) % 24) / 2)
+  return names[idx] ?? '午时'
+}
+
+/** 近似二十四节气韵脚 */
+function getSolarSeason(date: Date): string {
+  const m = date.getMonth() + 1
+  const d = date.getDate()
+  if (m === 1) return d < 20 ? '小寒 · 冬深' : '大寒 · 岁末'
+  if (m === 2) return d < 19 ? '立春 · 初暖' : '雨水 · 润物'
+  if (m === 3) return d < 21 ? '惊蛰 · 萌动' : '春分 · 昼平'
+  if (m === 4) return d < 20 ? '清明 · 景明' : '谷雨 · 生百谷'
+  if (m === 5) return d < 21 ? '立夏 · 清和' : '小满 · 初盈'
+  if (m === 6) return d < 21 ? '芒种 · 耕读' : '夏至 · 日长'
+  if (m === 7) return d < 23 ? '小暑 · 温风' : '大暑 · 蝉鸣'
+  if (m === 8) return d < 23 ? '立秋 · 凉风' : '处暑 · 暑退'
+  if (m === 9) return d < 23 ? '白露 · 清晨' : '秋分 · 丹桂'
+  if (m === 10) return d < 23 ? '寒露 · 澄明' : '霜降 · 枫红'
+  if (m === 11) return d < 22 ? '立冬 · 初寒' : '小雪 · 初冬'
+  return d < 22 ? '大雪 · 静读' : '冬至 · 岁安'
+}
+
+const heroPointer = ref({ x: 0, y: 0 })
+function onHeroPointerMove(event: PointerEvent) {
+  const el = event.currentTarget as HTMLElement | null
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  const nx = ((event.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2
+  const ny = ((event.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2
+  heroPointer.value = { x: Math.round(nx * 100) / 100, y: Math.round(ny * 100) / 100 }
+}
+function onHeroPointerLeave() {
+  heroPointer.value = { x: 0, y: 0 }
+}
+
+const studioModules = [
+  { path: '/wellbeing', numeral: '壹', en: 'CARE & CALM', icon: PhHeart, title: '暖心空间', detail: '心情天气打卡、环境白噪音、私密手记与辅导员寄语墙', tone: 'teal', featured: true },
+  { path: '/dormitory', numeral: '贰', en: 'LIVING TOGETHER', icon: PhCalendarDots, title: '宿舍协同', detail: 'AI 课表解析、值日冲突换班、AA 记账与寝室美好相册', tone: 'jade', featured: true },
+  { path: '/academic', numeral: '叁', en: 'STUDY STUDIO', icon: PhBookOpenText, title: '学习成长', detail: '3D 模拟复试、笔记整理、周计划与学业预警自检', tone: 'indigo', featured: false },
+  { path: '/innovation', numeral: '肆', en: 'INNOVATION LAB', icon: PhRocketLaunch, title: '双创孵化', detail: '竞赛情报流、技能组队匹配与九要素申报大纲', tone: 'coral', featured: false },
+  { path: '/documents', numeral: '伍', en: 'DOCUMENT CRAFT', icon: PhFileText, title: '文档工坊', detail: '公文要素提取、格式逐条规范化与 DOCX 成品导出', tone: 'gold', featured: false },
 ]
 
 async function wakeGuide() {
@@ -585,106 +630,190 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="dashboard-page">
-    <header class="dashboard-heading entrance entrance-top">
-      <!-- 主要位置：问候语 -->
-      <div class="greeting-main">
-        <p class="section-kicker">{{ formatDate(now).year }} / SDNU</p>
-        <h1>{{ getGreeting(now) }}，<br />今天要处理什么？</h1>
-        <p class="greeting-desc">
-          一个技能底座装五件事：暖心陪伴、宿舍协同、学习成长、双创孵化、文档规范。
-          没有虚构数据，也不会自动执行高风险操作。
+  <section class="folio-dashboard">
+    <!-- ==================== 卷首开篇：去白卡，直接铺在齐鲁青绿洒金宣纸上 ==================== -->
+    <header
+      class="scroll-hero"
+      @pointermove="onHeroPointerMove"
+      @pointerleave="onHeroPointerLeave"
+    >
+      <div class="hero-editorial">
+        <div class="hero-meta-row">
+          <span class="hero-edition">{{ formatDate(now).year }} · 齐鲁书案</span>
+          <i aria-hidden="true"></i>
+          <span class="hero-college">{{ identity.college || '山东师范大学' }}</span>
+          <span class="hero-season">{{ getSolarSeason(now) }}</span>
+        </div>
+
+        <div class="hero-title-lockup">
+          <h1>
+            {{ getGreeting(now) }}，<br />
+            <em>{{ identity.displayName || '同学' }}</em>
+          </h1>
+          <span class="vermilion-seal" aria-hidden="true">齐鲁<br />同频</span>
+        </div>
+
+        <p class="hero-lead">
+          心育陪伴、宿舍协同、学业成长、双创孵化与公文规范，在同一幅校园长卷上自然衔接。
+          所见皆为真实操作记录，不虚构数据，也不擅自越界代劳。
         </p>
-        <!-- 线下展示时评委可能自己点：五个模块给成可直接落地的入口，不用先猜侧栏。 -->
-        <nav class="dash-module-links" aria-label="平台五个模块">
-          <RouterLink to="/wellbeing">暖心陪伴</RouterLink>
-          <RouterLink to="/dormitory">宿舍协同</RouterLink>
-          <RouterLink to="/academic">学习成长</RouterLink>
-          <RouterLink to="/innovation">双创孵化</RouterLink>
-          <RouterLink to="/documents">文档规范</RouterLink>
-          <RouterLink to="/evidence" class="is-strong">每条规则的依据</RouterLink>
-        </nav>
+
+        <!-- 成长导言：融入卷首的竹青书签 -->
+        <aside v-if="growthNote" class="epigraph-bookmark" :class="`is-${growthNote.level}`">
+          <span class="epigraph-seal">{{ growthNote.tag }}</span>
+          <p>{{ growthNote.note }}</p>
+        </aside>
       </div>
 
-      <!-- 次要位置：时间日期 -->
-      <div class="date-block-side">
-        <div class="time-display">{{ formatTime(now) }}</div>
-        <div class="date-info">
-          <strong>{{ formatDate(now).day }}</strong>
-          <span>{{ formatDate(now).monthEn }}<br />{{ formatDate(now).weekDayEn }}</span>
+      <!-- 右侧：齐鲁时辰罗盘（墨青鎏金动态罗盘 + 实时时钟 + 学生真实评价） -->
+      <aside class="astrolabe-card" aria-label="今日时辰与学生评价">
+        <!-- 动态几何罗盘背景（响应鼠标轻微视差） -->
+        <svg
+          class="astrolabe-svg"
+          viewBox="0 0 260 260"
+          aria-hidden="true"
+          :style="{ transform: `translate3d(${heroPointer.x * 8}px, ${heroPointer.y * 6}px, 0)` }"
+        >
+          <g class="ring-slow" transform-origin="130 130">
+            <circle cx="130" cy="130" r="112" fill="none" stroke="rgba(247,220,148,0.18)" stroke-width="1" stroke-dasharray="3 7" />
+            <circle cx="130" cy="130" r="96" fill="none" stroke="rgba(247,220,148,0.12)" stroke-width="1" />
+            <circle cx="130" cy="18" r="2.6" fill="#f7dc94" opacity="0.7" />
+            <circle cx="242" cy="130" r="2" fill="#f7dc94" opacity="0.45" />
+          </g>
+          <g class="ring-reverse" transform-origin="130 130">
+            <circle cx="130" cy="130" r="74" fill="none" stroke="rgba(169,212,200,0.16)" stroke-width="1" stroke-dasharray="14 8" />
+            <line x1="130" y1="42" x2="130" y2="54" stroke="rgba(247,220,148,0.35)" stroke-width="1.2" />
+            <line x1="130" y1="206" x2="130" y2="218" stroke="rgba(247,220,148,0.35)" stroke-width="1.2" />
+            <line x1="42" y1="130" x2="54" y2="130" stroke="rgba(247,220,148,0.35)" stroke-width="1.2" />
+            <line x1="206" y1="130" x2="218" y2="130" stroke="rgba(247,220,148,0.35)" stroke-width="1.2" />
+          </g>
+        </svg>
+
+        <div class="astrolabe-header">
+          <span class="shichen-pill">{{ getShichen(now) }} · {{ formatDate(now).weekDay }}</span>
+          <span class="date-roman">{{ formatDate(now).monthEn }} {{ formatDate(now).day }}</span>
         </div>
-        <div class="date-chinese">{{ formatDate(now).month }} {{ formatDate(now).weekDay }}</div>
-      </div>
+
+        <div class="astrolabe-center">
+          <div class="astrolabe-clock">{{ formatTime(now) }}</div>
+          <div class="astrolabe-subdate">
+            {{ formatDate(now).year }}年 {{ formatDate(now).month }}{{ formatDate(now).day }}日 · 弘德明志
+          </div>
+        </div>
+
+        <div class="astrolabe-rule" aria-hidden="true"></div>
+
+        <div v-if="feedbackStats" class="astrolabe-feedback">
+          <div class="almanac-fb-head">
+            <span class="almanac-fb-label"><PhChatsCircle :size="14" weight="duotone" /> 学生真实评价</span>
+            <span v-if="feedbackStats.total" class="almanac-fb-rate">有用率 {{ feedbackStats.rate }}%</span>
+          </div>
+          <p v-if="feedbackStats.total" class="almanac-fb-copy">
+            累计 <strong>{{ feedbackStats.total }}</strong> 条真实反馈<template v-if="feedbackStats.by_target.length"> · 聚焦「{{ feedbackStats.by_target[0].target_name }}」</template>
+          </p>
+          <p v-else class="almanac-fb-copy">
+            在各模块结果下方点一次「有用」，这里即刻汇总真实评分。
+          </p>
+        </div>
+        <div v-else class="astrolabe-feedback">
+          <p class="almanac-fb-copy">三层记忆与安全网关常驻守护，切换任意模块即可延续上下文。</p>
+        </div>
+      </aside>
     </header>
 
-    <!-- 成长导言：一行字，不派任务，只给情绪能量 -->
-    <section v-if="growthNote" class="dash-growth-note" :class="`is-${growthNote.level}`">
-      <span class="dash-growth-tag">{{ growthNote.tag }}</span>
-      <p>{{ growthNote.note }}</p>
-    </section>
-
-    <!-- 学生评价：赛题把「用户评分」列进评审维度，这里显示真实收到的数字 -->
-    <section v-if="feedbackStats" class="dash-feedback-strip" aria-label="学生评价">
-      <span class="dfs-label"><PhChatsCircle :size="15" weight="duotone" />学生评价</span>
-      <template v-if="feedbackStats.total">
-        <strong>{{ feedbackStats.total }} 条</strong>
-        <span class="dfs-rate">有用率 {{ feedbackStats.rate }}%</span>
-        <span v-if="feedbackStats.by_target.length" class="dfs-top">
-          最多人评的是「{{ feedbackStats.by_target[0].target_name }}」（{{ feedbackStats.by_target[0].total }} 条）
-        </span>
-      </template>
-      <span v-else class="dfs-empty">还没有人评价 · 各模块结果下方点一次「有用」，这里就会出现真实数字</span>
-    </section>
-
-    <!-- ① 驾驶舱指标行 -->
-    <section class="dash-metrics entrance entrance-top" aria-label="今日指标">
-      <article class="dash-metric is-course" :class="{ 'is-empty': courseMetric.empty }">
-        <span class="dash-metric-label"><PhGraduationCap :size="15" weight="duotone" />本周课程</span>
-        <span class="dash-metric-value">{{ courseMetric.value }}<em v-if="courseMetric.unit" class="dash-metric-unit">{{ courseMetric.unit }}</em></span>
-        <span class="dash-metric-caption">{{ courseMetric.caption }}</span>
-      </article>
-
-      <article class="dash-metric is-plan" :class="{ 'is-empty': planMetric.empty }">
-        <span class="dash-metric-label"><PhListChecks :size="15" weight="duotone" />本周计划</span>
-        <span class="dash-metric-value">{{ planMetric.value }}</span>
-        <span class="dash-metric-caption">{{ planMetric.caption }}</span>
-      </article>
-
-      <button
-        type="button"
-        class="dash-metric dash-metric-link is-points"
-        :class="{ 'is-empty': pointsMetric.empty }"
-        @click="router.push('/points')"
-      >
-        <span class="dash-metric-label"><PhStar :size="15" weight="duotone" />积分</span>
-        <span class="dash-metric-value">{{ pointsMetric.value }}<em v-if="pointsMetric.unit" class="dash-metric-unit">{{ pointsMetric.unit }}</em></span>
-        <span class="dash-metric-caption">{{ pointsMetric.caption }}</span>
-        <PhArrowRight class="dash-metric-arrow" :size="14" />
+    <!-- ==================== ① 半透明宣纸账页条（4 项实时脉搏） ==================== -->
+    <section class="ledger-strip" aria-label="今日指标">
+      <button type="button" class="ledger-cell is-course" :class="{ 'is-empty': courseMetric.empty }" @click="router.push('/dormitory')">
+        <span class="ledger-label"><PhGraduationCap :size="15" weight="duotone" />本周课程</span>
+        <span class="ledger-value">{{ courseMetric.value }}<em v-if="courseMetric.unit">{{ courseMetric.unit }}</em></span>
+        <span class="ledger-caption">{{ courseMetric.caption }}</span>
       </button>
 
-      <!-- 没有美好记录时整张卡不渲染，指标行自动变成 3 列 -->
-      <button
-        v-if="shareMetric"
-        type="button"
-        class="dash-metric dash-metric-link is-share"
-        @click="router.push('/wellbeing')"
-      >
-        <span class="dash-metric-label"><PhHeart :size="15" weight="duotone" />美好记录</span>
-        <span class="dash-metric-value is-text">{{ shareMetric.value }}</span>
-        <span class="dash-metric-caption">{{ shareMetric.caption }}</span>
-        <PhArrowRight class="dash-metric-arrow" :size="14" />
+      <button type="button" class="ledger-cell is-plan" :class="{ 'is-empty': planMetric.empty }" @click="router.push('/academic/plan')">
+        <span class="ledger-label"><PhListChecks :size="15" weight="duotone" />本周计划</span>
+        <span class="ledger-value">{{ planMetric.value }}</span>
+        <span class="ledger-caption">{{ planMetric.caption }}</span>
+      </button>
+
+      <button type="button" class="ledger-cell is-points" :class="{ 'is-empty': pointsMetric.empty }" @click="router.push('/points')">
+        <span class="ledger-label"><PhStar :size="15" weight="duotone" />成长积分</span>
+        <span class="ledger-value">{{ pointsMetric.value }}<em v-if="pointsMetric.unit">{{ pointsMetric.unit }}</em></span>
+        <span class="ledger-caption">{{ pointsMetric.caption }}</span>
+        <PhArrowRight class="ledger-arrow" :size="14" />
+      </button>
+
+      <button v-if="shareMetric" type="button" class="ledger-cell is-share" @click="router.push('/wellbeing')">
+        <span class="ledger-label"><PhHeart :size="15" weight="duotone" />美好记录</span>
+        <span class="ledger-value is-text">{{ shareMetric.value }}</span>
+        <span class="ledger-caption">{{ shareMetric.caption }}</span>
+        <PhArrowRight class="ledger-arrow" :size="14" />
       </button>
     </section>
 
-    <!-- ② 今日待办 + ③ 今日动态 -->
-    <section class="dash-lower entrance entrance-top">
-      <article class="dash-card dash-todo">
-        <header class="dash-card-head">
-          <span class="dash-card-kicker">今日待办</span>
-          <span class="dash-card-meta">
-            {{ todayWeekday }}
-            <template v-if="todayPlanTasks.length"> · 已完成 {{ todayDoneCount }}/{{ todayPlanTasks.length }}</template>
-          </span>
+    <!-- ==================== ② 五域策展廊（2+3 书卷典藏版式，含实时脉搏） ==================== -->
+    <section class="studio-section" aria-label="平台五个模块">
+      <header class="section-bar">
+        <div class="section-bar-title">
+          <span class="chapter-bar" aria-hidden="true"></span>
+          <h2>五域工作台</h2>
+          <span>一卷五域 · 按当下所需直接落笔</span>
+        </div>
+        <RouterLink to="/evidence" class="evidence-pill">
+          <PhBooks :size="15" weight="duotone" />
+          <span>每条规则的依据</span>
+          <PhArrowUpRight :size="13" />
+        </RouterLink>
+      </header>
+
+      <div class="studio-curated">
+        <RouterLink
+          v-for="mod in studioModules"
+          :key="mod.path"
+          :to="mod.path"
+          :class="['folio-tile', `tone-${mod.tone}`, { 'is-featured': mod.featured }]"
+        >
+          <span class="tile-corner-ornament" aria-hidden="true"></span>
+          <div class="tile-top">
+            <span class="tile-numeral">{{ mod.numeral }}</span>
+            <span class="tile-icon" aria-hidden="true">
+              <component :is="mod.icon" :size="20" weight="duotone" />
+            </span>
+          </div>
+
+          <div class="tile-content">
+            <strong>{{ mod.title }}</strong>
+            <small class="tile-en">{{ mod.en }}</small>
+            <p>{{ mod.detail }}</p>
+          </div>
+
+          <footer class="tile-foot">
+            <span class="tile-live">
+              <template v-if="mod.path === '/wellbeing' && shareMetric">最新：{{ shareMetric.value }}</template>
+              <template v-else-if="mod.path === '/dormitory'">{{ courseMetric.empty ? '支持课表截图与 AA 分摊' : `本周已排 ${courseMetric.value} 节课程` }}</template>
+              <template v-else-if="mod.path === '/academic'">{{ planMetric.empty ? 'AI 复试 · 笔记 · 学业预警' : `本周计划 ${planMetric.value}` }}</template>
+              <template v-else-if="mod.path === '/innovation'">竞赛库 · 组队 · 九要素大纲</template>
+              <template v-else>格式校对 · 公文成品导出</template>
+            </span>
+            <em>进入 <PhArrowUpRight :size="13" /></em>
+          </footer>
+        </RouterLink>
+      </div>
+    </section>
+
+    <!-- ==================== ③ 今日待办 + 今日动态（双页摊开） ==================== -->
+    <section class="desk-spread">
+      <article class="folio-panel dash-todo">
+        <header class="folio-panel-head">
+          <div class="folio-panel-title">
+            <h3>今日待办</h3>
+            <span class="folio-panel-meta">
+              {{ todayWeekday }}
+              <template v-if="todayPlanTasks.length"> · 已完成 {{ todayDoneCount }}/{{ todayPlanTasks.length }}</template>
+            </span>
+          </div>
+          <button type="button" class="folio-link-btn" @click="router.push('/academic/plan')">
+            周计划 <PhArrowRight :size="13" />
+          </button>
         </header>
 
         <ul v-if="todayTasks.length" class="dash-task-list">
@@ -696,222 +825,851 @@ onBeforeUnmount(() => {
               :aria-label="task.done ? `取消完成：${task.title}` : `标记完成：${task.title}`"
               @click="toggleTask(task.key)"
             >
-              <PhCheckCircle v-if="task.done" :size="21" weight="fill" />
-              <PhCircle v-else :size="21" />
+              <PhCheckCircle v-if="task.done" :size="20" weight="fill" />
+              <PhCircle v-else :size="20" />
             </button>
             <span class="dash-task-title" :class="{ 'is-done': task.done }">{{ task.title }}</span>
             <em v-if="task.minutes > 0" class="dash-task-min">{{ task.minutes }}′</em>
           </li>
         </ul>
 
-        <p v-else class="dash-empty">
+        <div v-else class="dash-empty">
           <PhCalendarDots :size="18" weight="duotone" />
           <span>{{ planData ? '今天这一格是空的，留点余地也挺好。' : '还没有排本周计划，先把大目标拆成一周。' }}</span>
-          <button type="button" class="dash-ghost" @click="router.push('/academic/plan')">
-            去排计划<PhArrowRight :size="13" />
+          <button type="button" class="soft-button compact-btn" @click="router.push('/academic/plan')">
+            去排计划 <PhArrowRight :size="13" />
           </button>
-        </p>
+        </div>
 
         <p v-if="planNotice" class="dash-notice">{{ planNotice }}</p>
       </article>
 
-      <article v-if="timeline.length" class="dash-card dash-timeline">
-        <header class="dash-card-head">
-          <span class="dash-card-kicker">今日动态</span>
-          <span class="dash-card-meta"><PhClock :size="12" weight="bold" /> 最近 {{ timeline.length }} 条</span>
+      <article class="folio-panel dash-timeline">
+        <header class="folio-panel-head">
+          <div class="folio-panel-title">
+            <h3>今日动态</h3>
+            <span class="folio-panel-meta"><PhClock :size="12" weight="bold" /> 最近 {{ timeline.length }} 条</span>
+          </div>
         </header>
-        <ol class="dash-axis">
+
+        <ol v-if="timeline.length" class="dash-axis">
           <li v-for="item in timeline" :key="item.id" :class="`is-${item.kind}`">
             <time>{{ item.time }}</time>
             <p>{{ item.text }}</p>
           </li>
         </ol>
+        <div v-else class="dash-empty">
+          <PhSparkle :size="18" weight="duotone" />
+          <span>今天的课程、打卡与美好分享会按时间汇聚在这里。</span>
+        </div>
       </article>
     </section>
 
-    <section class="dashboard-grid">
-      <article class="agent-console entrance entrance-left">
-        <div class="console-head"><span>SUPER AGENT</span><i></i></div>
-        <div class="agent-copy"><small>当前响应</small><h2>{{ greeting }}</h2><p v-if="error" class="inline-error">{{ error }}</p></div>
-        <div class="console-actions"><button class="primary-action" type="button" :disabled="loading" @click="wakeGuide">{{ loading ? '连接中' : '唤醒引导员' }}</button><button class="text-action" type="button" @click="router.push('/wellbeing')">进入暖心空间</button></div>
+    <!-- ==================== ④ 暖心引导员控制台 + 平台运行脉络 ==================== -->
+    <section class="desk-footer-spread">
+      <article class="agent-folio">
+        <div class="agent-folio-head">
+          <span class="agent-badge"><i aria-hidden="true"></i> 暖心引导员 · Super Agent</span>
+          <span class="agent-sub">本地安全网关守护</span>
+        </div>
+        <div class="agent-folio-body">
+          <p class="agent-quote">{{ greeting }}</p>
+          <p v-if="error" class="inline-error">{{ error }}</p>
+        </div>
+        <div class="agent-folio-actions">
+          <button class="gold-action" type="button" :disabled="loading" @click="wakeGuide">
+            {{ loading ? '连接中…' : '唤醒引导员' }}
+          </button>
+          <button class="ink-ghost-action" type="button" @click="router.push('/wellbeing')">
+            进入暖心空间 <PhArrowRight :size="14" />
+          </button>
+        </div>
       </article>
 
-      <div class="capability-list entrance entrance-center">
-        <button v-for="item in capabilities" :key="item.path" class="capability-row" type="button" @click="router.push(item.path)">
-          <span>{{ item.no }}</span><div><strong>{{ item.title }}</strong><small>{{ item.detail }}</small></div><em>{{ item.status }}</em><b>↗</b>
-        </button>
-      </div>
+      <aside class="folio-panel status-folio">
+        <header class="folio-panel-head">
+          <div class="folio-panel-title">
+            <h3>运行脉络</h3>
+            <span class="folio-panel-meta">6 项业务 Skill 已挂载</span>
+          </div>
+        </header>
 
-      <aside class="system-panel entrance entrance-right">
-        <div><span class="panel-label">系统状态</span><strong>6</strong><small>业务 Skill 已注册</small></div>
-        <dl><div><dt>记忆后端</dt><dd>SQLite / 可切换</dd></div><div><dt>安全网关</dt><dd>常驻</dd></div><div><dt>生产认证</dt><dd class="pending">待接 SSO</dd></div></dl>
-        <button class="system-link" type="button" @click="router.push('/documents')">打开文档工坊 <span>05</span></button>
+        <dl class="status-ledger">
+          <div>
+            <dt>三层记忆</dt>
+            <dd>SQLite 持久化 / 可切换</dd>
+          </div>
+          <div>
+            <dt>安全隔离网关</dt>
+            <dd class="is-ok">脱敏 · 防注入常驻</dd>
+          </div>
+          <div>
+            <dt>身份认证</dt>
+            <dd>本地签名会话 · 预留学校 SSO</dd>
+          </div>
+        </dl>
+
+        <button class="soft-button status-cta" type="button" @click="router.push('/documents')">
+          <span>前往文档工坊体验公文规范化</span>
+          <PhArrowRight :size="14" />
+        </button>
       </aside>
     </section>
   </section>
 </template>
 
 <style scoped>
-/* ==================== 驾驶舱指标行 ==================== */
-/* auto-fit：美好记录缺失时整行自动收成 3 列，不会留一个空位。 */
-.dash-metrics {
+.folio-dashboard {
+  max-width: 1340px;
+  margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 14px;
-  margin: 0 0 18px;
+  gap: 24px;
+  padding-bottom: 36px;
 }
 
-.dash-metric {
-  position: relative;
+/* ==================== 卷首开篇（直接铺在齐鲁画卷上，不加厚重白框） ==================== */
+.scroll-hero {
   display: grid;
-  gap: .3rem;
-  align-content: start;
-  padding: 1rem 1.1rem 1.05rem 1.2rem;
-  text-align: left;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: 0 10px 26px rgba(42, 59, 53, .06);
+  grid-template-columns: minmax(0, 1.38fr) minmax(320px, 0.88fr);
+  gap: 28px;
+  align-items: center;
+  padding: 16px 4px 6px;
+}
+
+.hero-editorial {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.hero-meta-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: #48635e;
+  margin-bottom: 14px;
+}
+
+.hero-meta-row i {
+  width: 24px;
+  height: 1px;
+  background: rgba(23, 63, 67, 0.28);
+}
+
+.hero-season {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 253, 245, 0.72);
+  border: 1px solid rgba(212, 164, 69, 0.42);
+  color: #7d5717;
+  font-family: var(--font-serif);
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+}
+
+.hero-title-lockup {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+}
+
+.hero-title-lockup h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(2.45rem, 4.3vw, 3.85rem);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: 0.02em;
+  color: #133539;
+  text-shadow: 0 2px 18px rgba(255, 253, 245, 0.85);
+}
+
+.hero-title-lockup h1 em {
+  font-style: normal;
+  color: #2c7164;
+}
+
+/* 朱砂竖排印章：直接呼应中国传统书画题款 */
+.vermilion-seal {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  margin-bottom: 6px;
+  border: 1.5px solid rgba(188, 66, 48, 0.78);
+  border-radius: 6px;
+  background: rgba(188, 66, 48, 0.08);
+  color: #b53d2c;
+  font-family: var(--font-serif);
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.1em;
+  text-align: center;
+  box-shadow: inset 0 0 0 2px rgba(255, 253, 246, 0.7);
+  transform: rotate(-3deg);
+}
+
+.hero-lead {
+  margin: 16px 0 0;
+  max-width: 52ch;
+  color: #465d59;
+  font-size: 0.95rem;
+  line-height: 1.82;
+}
+
+/* 成长导言书签 */
+.epigraph-bookmark {
+  margin-top: 20px;
+  padding: 12px 16px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  max-width: 100%;
+  border-radius: 13px;
+  background: rgba(255, 253, 246, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(53, 123, 110, 0.22);
+  box-shadow: 0 8px 20px -12px rgba(23, 63, 67, 0.16);
+}
+
+.epigraph-seal {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(53, 123, 110, 0.14);
+  color: #1f574c;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.epigraph-bookmark p {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 0.98rem;
+  line-height: 1.65;
+  color: #20403c;
+}
+
+.epigraph-bookmark.is-yellow {
+  background: rgba(255, 251, 238, 0.84);
+  border-color: rgba(212, 164, 69, 0.36);
+}
+
+.epigraph-bookmark.is-yellow .epigraph-seal {
+  background: rgba(212, 164, 69, 0.22);
+  color: #7c5816;
+}
+
+.epigraph-bookmark.is-orange,
+.epigraph-bookmark.is-red {
+  background: rgba(255, 245, 242, 0.86);
+  border-color: rgba(200, 82, 61, 0.28);
+}
+
+.epigraph-bookmark.is-orange .epigraph-seal,
+.epigraph-bookmark.is-red .epigraph-seal {
+  background: rgba(200, 82, 61, 0.16);
+  color: #933223;
+}
+
+/* ==================== 右侧：齐鲁时辰罗盘（墨青鎏金动态仪） ==================== */
+.astrolabe-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 24px 26px 22px;
+  border-radius: 20px;
+  color: #f4faf7;
+  background:
+    radial-gradient(circle at 82% 24%, rgba(247, 220, 148, 0.14), transparent 52%),
+    radial-gradient(circle at 14% 88%, rgba(57, 127, 114, 0.28), transparent 56%),
+    linear-gradient(155deg, #1b4d51 0%, #153b3f 56%, #0f2b2e 100%);
+  border: 1px solid rgba(247, 220, 148, 0.28);
+  box-shadow:
+    0 24px 48px -18px rgba(13, 39, 41, 0.48),
+    inset 0 1px 0 rgba(247, 220, 148, 0.32);
   overflow: hidden;
 }
 
-.dash-metric::before {
+.astrolabe-card::after {
   content: '';
   position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--green);
-  opacity: .8;
+  inset: 7px;
+  border-radius: 14px;
+  border: 1px solid rgba(247, 220, 148, 0.16);
+  pointer-events: none;
 }
 
-.dash-metric.is-course::before { background: #2f6f8f; }
-.dash-metric.is-plan::before { background: var(--green); }
-.dash-metric.is-points::before { background: var(--gold); }
-.dash-metric.is-share::before { background: var(--coral); }
+.astrolabe-svg {
+  position: absolute;
+  right: -54px;
+  top: -42px;
+  width: 248px;
+  height: 248px;
+  pointer-events: none;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
 
-.dash-metric-label {
+.ring-slow {
+  animation: astrolabe-spin 42s linear infinite;
+}
+
+.ring-reverse {
+  animation: astrolabe-spin 64s linear infinite reverse;
+}
+
+@keyframes astrolabe-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.astrolabe-header {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  gap: .34rem;
-  color: var(--muted);
-  font-size: .74rem;
-  font-weight: 700;
-  letter-spacing: .04em;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-.dash-metric-value {
+.shichen-pill {
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: rgba(247, 220, 148, 0.15);
+  border: 1px solid rgba(247, 220, 148, 0.34);
+  color: #f8e2a4;
+  font-family: var(--font-serif);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+}
+
+.date-roman {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #9ec0b8;
+}
+
+.astrolabe-center {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.astrolabe-clock {
+  font-family: var(--font-sans);
+  font-size: clamp(2.55rem, 3.6vw, 3.25rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: #fffef6;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 4px 18px rgba(8, 24, 26, 0.45);
+}
+
+.astrolabe-subdate {
+  font-family: var(--font-serif);
+  font-size: 0.88rem;
+  letter-spacing: 0.1em;
+  color: #c8dfd8;
+}
+
+.astrolabe-rule {
+  position: relative;
+  z-index: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(247, 220, 148, 0.38), rgba(247, 220, 148, 0.06));
+}
+
+.astrolabe-feedback {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 5px;
+}
+
+.almanac-fb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.almanac-fb-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #bcd6cf;
+}
+
+.almanac-fb-rate {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(247, 220, 148, 0.18);
+  border: 1px solid rgba(247, 220, 148, 0.34);
+  color: #f8e2a4;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.almanac-fb-copy {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: #d7e7e2;
+}
+
+.almanac-fb-copy strong {
+  color: #fffef9;
+}
+
+/* ==================== ① 半透明宣纸账页条 ==================== */
+.ledger-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  background: rgba(255, 253, 246, 0.82);
+  backdrop-filter: blur(3px);
+  border: 1px solid rgba(23, 63, 67, 0.14);
+  border-radius: 18px;
+  box-shadow: var(--shadow-paper);
+  overflow: hidden;
+}
+
+.ledger-cell {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 18px 22px;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-right: 1px solid rgba(23, 63, 67, 0.11);
+  transition: background 0.18s ease;
+}
+
+.ledger-cell:last-child {
+  border-right: 0;
+}
+
+.ledger-cell::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18px;
+  right: 18px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--green);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.24s ease;
+}
+
+.ledger-cell.is-course::before { background: #2c6d82; }
+.ledger-cell.is-plan::before { background: var(--green); }
+.ledger-cell.is-points::before { background: var(--gold); }
+.ledger-cell.is-share::before { background: var(--coral); }
+
+.ledger-cell:hover {
+  background: rgba(255, 254, 249, 0.7);
+}
+
+.ledger-cell:hover::before {
+  transform: scaleX(1);
+}
+
+.ledger-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+}
+
+.ledger-value {
   display: block;
   color: var(--navy);
-  font-family: 'Noto Sans SC Variable', 'Microsoft YaHei', sans-serif;
-  font-size: 2.1rem;
-  font-weight: 800;
-  line-height: 1.06;
-  letter-spacing: -.02em;
+  font-size: 1.95rem;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
-.dash-metric-value.is-text {
-  display: -webkit-box;
-  font-family: 'LXGW WenKai', cursive;
-  font-size: 1.02rem;
-  font-weight: 400;
-  line-height: 1.5;
-  letter-spacing: 0;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.dash-metric-unit {
-  margin-left: .16rem;
-  color: var(--muted);
-  font-size: .9rem;
+.ledger-value em {
+  margin-left: 3px;
   font-style: normal;
-  font-weight: 700;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--muted);
 }
 
-.dash-metric-caption {
+.ledger-value.is-text {
+  font-family: var(--font-serif);
+  font-size: 1.04rem;
+  font-weight: 500;
+  line-height: 1.48;
+  letter-spacing: 0;
   display: -webkit-box;
-  color: var(--muted);
-  font-size: .78rem;
-  line-height: 1.5;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-.dash-metric.is-empty .dash-metric-value { color: #aab5b1; }
-
-.dash-metric-link {
-  cursor: pointer;
-  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+.ledger-cell.is-empty .ledger-value {
+  color: #9fad9e;
 }
 
-.dash-metric-link:hover {
-  transform: translateY(-2px);
-  border-color: #9cb6aa;
-  box-shadow: 0 16px 34px rgba(42, 59, 53, .12);
-}
-
-.dash-metric-arrow {
-  position: absolute;
-  top: .95rem;
-  right: .95rem;
+.ledger-caption {
   color: var(--muted);
-  opacity: .45;
-  transition: transform .16s ease, opacity .16s ease;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.dash-metric-link:hover .dash-metric-arrow {
-  opacity: .85;
-  transform: translateX(2px);
+.ledger-arrow {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  color: var(--muted);
+  opacity: 0.45;
+  transition: transform 0.16s ease, opacity 0.16s ease;
 }
 
-/* ==================== 今日待办 / 今日动态 ==================== */
-.dash-lower {
+.ledger-cell:hover .ledger-arrow {
+  opacity: 0.95;
+  transform: translateX(3px);
+}
+
+/* ==================== ② 五域策展廊（2 + 3 典藏书页排版） ==================== */
+.studio-section {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 18px;
-  margin: 0 0 18px;
+  gap: 14px;
 }
 
-.dash-card {
-  padding: 1.1rem 1.2rem 1.2rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: 0 14px 34px rgba(42, 59, 53, .08);
-}
-
-.dash-card-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: .8rem;
-  margin-bottom: .8rem;
-}
-
-.dash-card-kicker {
-  color: var(--coral);
-  font-size: .78rem;
-  font-weight: 750;
-  letter-spacing: .05em;
-}
-
-.dash-card-meta {
+.section-bar {
   display: flex;
   align-items: center;
-  gap: .25rem;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 0 2px;
+}
+
+.section-bar-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.chapter-bar {
+  width: 28px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #b84836, #d4a445);
+}
+
+.section-bar-title h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.42rem;
+  font-weight: 500;
+  color: var(--navy);
+  letter-spacing: 0.06em;
+}
+
+.section-bar-title span {
+  font-size: 0.8rem;
   color: var(--muted);
-  font-size: .74rem;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.evidence-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 253, 246, 0.82);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(23, 63, 67, 0.22);
+  color: var(--navy);
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+
+.evidence-pill:hover {
+  background: var(--green-soft);
+  border-color: var(--green);
+  transform: translateY(-1px);
+}
+
+/* 6 列网格：前 2 张各占 3 列（宽版特色书页），后 3 张各占 2 列（典藏三栏） */
+.studio-curated {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.folio-tile {
+  grid-column: span 2;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 22px 24px 18px;
+  text-decoration: none;
+  color: var(--ink);
+  background: linear-gradient(172deg, rgba(255, 254, 248, 0.86) 0%, rgba(246, 242, 230, 0.8) 100%);
+  backdrop-filter: blur(3px);
+  border: 1px solid rgba(23, 63, 67, 0.15);
+  border-radius: 16px;
+  box-shadow: var(--shadow-paper);
+  overflow: hidden;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.folio-tile.is-featured {
+  grid-column: span 3;
+  padding: 24px 26px 20px;
+}
+
+.folio-tile.tone-teal {
+  background: linear-gradient(168deg, rgba(247, 253, 250, 0.88) 0%, rgba(233, 244, 239, 0.8) 100%);
+}
+
+.folio-tile.tone-jade {
+  background: linear-gradient(168deg, rgba(249, 252, 253, 0.88) 0%, rgba(234, 243, 246, 0.8) 100%);
+}
+
+/* 悬停时左侧升起一条朱砂/鎏金丝带 */
+.folio-tile::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, #b84836 0%, #d4a445 100%);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.folio-tile:hover {
+  transform: translateY(-4px);
+  border-color: rgba(23, 63, 67, 0.3);
+  box-shadow: var(--shadow-paper-hover);
+}
+
+.folio-tile:hover::after {
+  transform: scaleY(1);
+}
+
+/* 右上角几何圆纹角饰 */
+.tile-corner-ornament {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  width: 38px;
+  height: 38px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23173f43' stroke-opacity='.34' stroke-width='1.3'%3E%3Ccircle cx='28' cy='28' r='12'/%3E%3Ccircle cx='68' cy='66' r='16'/%3E%3Ccircle cx='72' cy='22' r='4.5'/%3E%3C/g%3E%3Ccircle cx='22' cy='72' r='2.5' fill='%23d4a445' fill-opacity='.65'/%3E%3C/svg%3E") no-repeat center / contain;
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.3s ease;
+}
+
+.folio-tile:hover .tile-corner-ornament {
+  opacity: 0.85;
+  transform: rotate(12deg);
+}
+
+.tile-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tile-numeral {
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1;
+  color: rgba(23, 63, 67, 0.82);
+}
+
+.tile-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.tone-teal .tile-icon { background: rgba(53, 123, 110, 0.14); color: #205c51; }
+.tone-jade .tile-icon { background: rgba(44, 109, 130, 0.14); color: #1f5569; }
+.tone-indigo .tile-icon { background: rgba(45, 68, 107, 0.13); color: #2c436b; }
+.tone-coral .tile-icon { background: rgba(200, 82, 61, 0.13); color: #a93f2e; }
+.tone-gold .tile-icon { background: rgba(212, 164, 69, 0.18); color: #835c14; }
+
+.tile-content {
+  display: grid;
+  gap: 4px;
+}
+
+.tile-content strong {
+  font-family: var(--font-serif);
+  font-size: 1.24rem;
+  font-weight: 500;
+  color: var(--navy);
+  letter-spacing: 0.04em;
+}
+
+.tile-en {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #7c8d88;
+}
+
+.tile-content p {
+  margin: 4px 0 0;
+  font-size: 0.83rem;
+  line-height: 1.65;
+  color: #536662;
+}
+
+.tile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(23, 63, 67, 0.18);
+  font-size: 0.76rem;
+}
+
+.tile-live {
+  color: #596d68;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.tile-foot em {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-style: normal;
+  font-weight: 700;
+  color: #b54534;
+}
+
+.folio-tile:hover .tile-foot em {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ==================== ③ 今日待办 + 今日动态 ==================== */
+.desk-spread {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.folio-panel {
+  padding: 20px 22px;
+  background: rgba(255, 253, 246, 0.82);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(23, 63, 67, 0.14);
+  border-radius: 18px;
+  box-shadow: var(--shadow-paper);
+}
+
+.folio-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px dashed rgba(23, 63, 67, 0.16);
+}
+
+.folio-panel-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.folio-panel-title h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 500;
+  color: var(--navy);
+}
+
+.folio-panel-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.folio-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 254, 249, 0.8);
+  color: var(--navy);
+  font-size: 0.74rem;
+  font-weight: 600;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.folio-link-btn:hover {
+  background: var(--green-soft);
+  border-color: var(--green);
 }
 
 .dash-task-list {
   display: grid;
-  gap: .2rem;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -921,13 +1679,15 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: .55rem;
-  padding: .34rem .3rem;
-  border-radius: 11px;
-  transition: background .15s ease;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  transition: background 0.14s ease;
 }
 
-.dash-task-list li:hover { background: #f3f6ef; }
+.dash-task-list li:hover {
+  background: rgba(23, 63, 67, 0.045);
+}
 
 .dash-check {
   width: 28px;
@@ -938,264 +1698,345 @@ onBeforeUnmount(() => {
   color: var(--green);
   background: transparent;
   border: 0;
-  border-radius: 9px;
-  transition: background .15s ease, color .15s ease;
+  border-radius: 8px;
 }
 
-.dash-check:hover { background: var(--green-soft); }
+.dash-check:hover {
+  background: var(--green-soft);
+}
 
 .dash-task-title {
   min-width: 0;
   color: var(--ink);
-  font-size: .89rem;
+  font-size: 0.9rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .dash-task-title.is-done {
-  color: #99a5a1;
+  color: #95a39f;
   text-decoration: line-through;
-  text-decoration-thickness: 1px;
 }
 
 .dash-task-min {
   color: var(--muted);
-  font-size: .74rem;
+  font-size: 0.74rem;
   font-style: normal;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .dash-empty {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .55rem;
-  margin: .2rem 0 0;
+  gap: 10px;
+  padding: 8px 0;
   color: var(--muted);
-  font-size: .85rem;
+  font-size: 0.86rem;
   line-height: 1.6;
 }
 
-.dash-empty > span { flex: 1 1 12rem; }
+.dash-empty > span {
+  flex: 1 1 12rem;
+}
 
-.dash-ghost {
+.compact-btn {
+  min-height: 34px;
+  padding: 6px 12px;
   display: inline-flex;
   align-items: center;
-  gap: .3rem;
-  padding: .44rem .8rem;
-  color: var(--navy);
-  background: var(--green-soft);
-  border: 0;
-  border-radius: 10px;
-  font-size: .8rem;
-  font-weight: 700;
-  transition: background .15s ease;
+  gap: 5px;
+  font-size: 0.78rem;
 }
-
-.dash-ghost:hover { background: #cfe3d9; }
 
 .dash-notice {
-  margin: .6rem 0 0;
-  color: #9e3030;
-  font-size: .76rem;
-  line-height: 1.5;
+  margin: 10px 0 0;
+  color: var(--danger);
+  font-size: 0.78rem;
 }
 
-/* ==================== 今日动态轴 ==================== */
+/* 动态时间轴 */
 .dash-axis {
   position: relative;
   display: grid;
-  gap: .72rem;
+  gap: 12px;
   margin: 0;
-  padding: 0 0 0 1.05rem;
+  padding: 0 0 0 18px;
   list-style: none;
 }
 
 .dash-axis::before {
   content: '';
   position: absolute;
-  left: .26rem;
-  top: .38rem;
-  bottom: .38rem;
+  left: 4px;
+  top: 6px;
+  bottom: 6px;
   width: 1px;
-  background: linear-gradient(var(--line), rgba(216, 222, 212, 0));
+  background: linear-gradient(rgba(23, 63, 67, 0.2), rgba(23, 63, 67, 0.03));
 }
 
 .dash-axis li {
   position: relative;
   display: grid;
-  gap: .1rem;
+  gap: 2px;
 }
 
 .dash-axis li::before {
   content: '';
   position: absolute;
-  left: -.97rem;
-  top: .42rem;
+  left: -17px;
+  top: 6px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--line);
+  background: var(--green);
   box-shadow: 0 0 0 3px var(--paper);
 }
 
-.dash-axis li.is-course::before { background: #2f6f8f; }
+.dash-axis li.is-course::before { background: #2c6d82; }
 .dash-axis li.is-share::before { background: var(--gold); }
 .dash-axis li.is-plan::before { background: var(--green); }
 
 .dash-axis time {
   color: var(--muted);
-  font-size: .72rem;
+  font-size: 0.72rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: .04em;
 }
 
 .dash-axis p {
   margin: 0;
   color: var(--ink);
-  font-size: .85rem;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+  font-size: 0.86rem;
+  line-height: 1.55;
 }
 
-/* ==================== 成长导言 ==================== */
-.dash-growth-note {
+/* ==================== ④ 底部双页：暖心引导员 + 运行脉络 ==================== */
+.desk-footer-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
+  gap: 18px;
+}
+
+.agent-folio {
+  position: relative;
+  padding: 24px 26px;
   display: flex;
-  align-items: baseline;
-  gap: .7rem;
-  margin: 0 0 1.1rem;
-  padding: .7rem 1.1rem;
-  border-left: 3px solid #397f72;
-  border-radius: 0 14px 14px 0;
-  background: rgba(57, 127, 114, .07);
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  border-radius: 18px;
+  color: #f4faf7;
+  background:
+    radial-gradient(circle at 86% 20%, rgba(247, 220, 148, 0.13), transparent 46%),
+    var(--surface-ink);
+  border: 1px solid rgba(247, 220, 148, 0.24);
+  box-shadow: var(--shadow-ink);
 }
 
-.dash-growth-tag {
-  flex: 0 0 auto;
-  padding: .1rem .55rem;
-  border-radius: 999px;
-  background: rgba(57, 127, 114, .14);
-  color: #2f6b60;
-  font-size: .72rem;
-  font-weight: 700;
-  letter-spacing: .02em;
-}
-
-.dash-growth-note p {
-  margin: 0;
-  color: #2f4a45;
-  font-size: .92rem;
-  line-height: 1.7;
-}
-
-.dash-growth-note.is-yellow {
-  border-left-color: var(--gold);
-  background: rgba(184, 148, 56, .09);
-}
-
-.dash-growth-note.is-yellow .dash-growth-tag {
-  background: rgba(184, 148, 56, .16);
-  color: #8a7433;
-}
-
-.dash-growth-note.is-orange,
-.dash-growth-note.is-red {
-  border-left-color: #b84a30;
-  background: rgba(184, 74, 48, .07);
-}
-
-.dash-growth-note.is-orange .dash-growth-tag,
-.dash-growth-note.is-red .dash-growth-tag {
-  background: rgba(184, 74, 48, .14);
-  color: #8c1d17;
-}
-
-/* ==================== 模块入口 ==================== */
-.dash-module-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 12px;
-}
-
-.dash-module-links a {
-  padding: 5px 11px;
-  border: 1px solid #d8ded4;
-  border-radius: 999px;
-  background: #fffef8;
-  color: #172b2a;
-  font-size: .78rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: border-color .16s ease, background .16s ease;
-}
-
-.dash-module-links a:hover {
-  border-color: #397f72;
-  background: #dfece5;
-}
-
-.dash-module-links a.is-strong {
-  border-color: #173f43;
-  background: #173f43;
-  color: #fffef8;
-}
-
-.dash-module-links a.is-strong:hover {
-  background: #397f72;
-}
-
-/* ==================== 学生评价条 ==================== */
-.dash-feedback-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: .5rem .7rem;
-  margin: 0 0 1rem;
-  padding: .55rem .85rem;
-  border: 1px solid var(--divider, #d8ded4);
+.agent-folio::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
   border-radius: 12px;
-  background: rgba(255, 254, 248, .8);
-  font-size: .82rem;
-  color: var(--muted, #667572);
+  border: 1px solid rgba(247, 220, 148, 0.14);
+  pointer-events: none;
 }
 
-.dfs-label {
+.agent-folio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.agent-badge {
   display: inline-flex;
   align-items: center;
-  gap: .3rem;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  color: var(--gold-soft);
+}
+
+.agent-badge i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5bd09c;
+  box-shadow: 0 0 0 4px rgba(91, 208, 156, 0.18);
+}
+
+.agent-sub {
+  font-size: 0.72rem;
+  color: #9ebcb5;
+}
+
+.agent-quote {
+  margin: 0;
+  max-width: 34ch;
+  font-family: var(--font-serif);
+  font-size: clamp(1.3rem, 2vw, 1.65rem);
+  font-weight: 400;
+  line-height: 1.55;
+  color: #fffef9;
+}
+
+.agent-folio-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.gold-action {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #faebb9 0%, #ecc774 100%);
+  color: #143538;
+  font-size: 0.86rem;
   font-weight: 700;
-  color: #2f4a45;
+  box-shadow: 0 8px 18px -6px rgba(8, 22, 24, 0.45);
+  transition: filter 0.16s ease, transform 0.14s ease;
 }
 
-.dash-feedback-strip strong {
-  font-size: .95rem;
-  color: var(--ink, #172b2a);
+.gold-action:hover:not(:disabled) {
+  filter: brightness(1.05);
 }
 
-.dfs-rate {
-  padding: .05rem .5rem;
-  border-radius: 999px;
-  background: rgba(57, 127, 114, .13);
-  color: #2f6b60;
-  font-weight: 700;
-  font-size: .76rem;
+.gold-action:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
-.dfs-top,
-.dfs-empty {
-  font-size: .78rem;
-  color: var(--muted, #667572);
+.ink-ghost-action {
+  min-height: 40px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(255, 254, 248, 0.24);
+  border-radius: 10px;
+  background: rgba(255, 254, 248, 0.06);
+  color: #f3faf7;
+  font-size: 0.84rem;
+  font-weight: 600;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.ink-ghost-action:hover {
+  background: rgba(255, 254, 248, 0.14);
+  border-color: rgba(247, 220, 148, 0.45);
+}
+
+/* 运行脉络 */
+.status-folio {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.status-ledger {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.status-ledger > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.84rem;
+}
+
+.status-ledger > div:last-child {
+  border-bottom: 0;
+}
+
+.status-ledger dt {
+  color: var(--muted);
+}
+
+.status-ledger dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: right;
+}
+
+.status-ledger dd.is-ok {
+  color: #246a5c;
+}
+
+.status-cta {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
 }
 
 /* ==================== 响应式 ==================== */
+@media (max-width: 1020px) {
+  .scroll-hero,
+  .desk-spread,
+  .desk-footer-spread {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-curated {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .folio-tile,
+  .folio-tile.is-featured {
+    grid-column: span 1;
+  }
+
+  .ledger-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ledger-cell {
+    border-bottom: 1px solid rgba(23, 63, 67, 0.11);
+  }
+}
+
 @media (max-width: 620px) {
-  .dash-lower { grid-template-columns: 1fr; }
-  .dash-card { padding: 1rem; }
-  .dash-metric { padding: .9rem 1rem 1rem 1.05rem; }
-  .dash-growth-note { flex-direction: column; gap: .3rem; }
-  .dash-feedback-strip { flex-direction: column; gap: .25rem; }
+  .studio-curated,
+  .ledger-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .ledger-cell {
+    border-right: 0;
+  }
+
+  .vermilion-seal {
+    width: 34px;
+    height: 38px;
+    font-size: 0.68rem;
+  }
+
+  .folio-panel,
+  .agent-folio,
+  .astrolabe-card {
+    padding: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-slow,
+  .ring-reverse {
+    animation: none;
+  }
 }
 </style>

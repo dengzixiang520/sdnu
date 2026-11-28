@@ -3,6 +3,7 @@ import { useIdentity } from './identity'
 
 export const router = createRouter({
   history: createWebHashHistory(),
+  scrollBehavior: () => ({ top: 0 }),
   routes: [
     { path: '/login', name: 'login', component: () => import('./components/LoginPage.vue'), meta: { public: true, section: '身份认证', title: '校园登录' } },
     { path: '/', component: () => import('./components/HomeDashboard.vue'), meta: { section: '总览', title: '今日工作台' } },
