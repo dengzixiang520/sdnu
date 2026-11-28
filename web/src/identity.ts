@@ -1,34 +1,95 @@
 import { computed, ref } from 'vue'
 
 export type WebRole = 'student' | 'counselor' | 'administrator'
-export interface DevelopmentIdentity { userId: string; sessionId: string; role: WebRole; displayName: string }
 
-const storageKey = 'zhq-development-identity'
-const defaults: DevelopmentIdentity = { userId: 'demo-student', sessionId: 'web-session-001', role: 'student', displayName: '同学' }
-
-function loadIdentity(): DevelopmentIdentity {
-  try {
-    const stored = localStorage.getItem(storageKey)
-    if (!stored) return defaults
-    const parsed = JSON.parse(stored) as Partial<DevelopmentIdentity>
-    return { ...defaults, ...parsed }
-  } catch {
-    return defaults
-  }
+export interface CampusIdentity {
+  token: string
+  userId: string
+  sessionId: string
+  role: WebRole
+  displayName: string
+  college: string
+  authenticated: boolean
 }
 
-const identity = ref<DevelopmentIdentity>(loadIdentity())
+const storageKey = 'zhq-campus-session'
 
-/** Temporary browser identity store; production uses verified SSO/JWT claims instead. */
-export function useIdentity() {
-  const label = computed(() => `${identity.value.displayName} · ${identity.value.role === 'student' ? '学生端' : identity.value.role}`)
-  function update(next: Partial<DevelopmentIdentity>) {
-    identity.value = { ...identity.value, ...next }
+const anonymousIdentity: CampusIdentity = {
+  token: '',
+  userId: '',
+  sessionId: '',
+  role: 'student',
+  displayName: '',
+  college: '山东师范大学',
+  authenticated: false,
+}
+
+function readStoredSession(): CampusIdentity {
+  for (const store of [sessionStorage, localStorage]) {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(identity.value))
+      const raw = store.getItem(storageKey)
+      if (!raw) continue
+      const parsed = JSON.parse(raw) as Partial<CampusIdentity>
+      if (parsed.authenticated && parsed.token && parsed.userId && parsed.sessionId) {
+        return {
+          ...anonymousIdentity,
+          ...parsed,
+          authenticated: true,
+        }
+      }
     } catch {
-      // Storage may be full or blocked; keep in-memory identity usable.
+      // Ignore malformed storage entries and fall through to unauthenticated state.
     }
   }
-  return { identity, label, update }
+  return { ...anonymousIdentity }
+}
+
+const identity = ref<CampusIdentity>(readStoredSession())
+
+const roleNames: Record<WebRole, string> = {
+  student: '学生端',
+  counselor: '辅导员端',
+  administrator: '管理端',
+}
+
+/** Reactive campus identity store backed by verified session tokens. */
+export function useIdentity() {
+  const isAuthenticated = computed(() => Boolean(identity.value.authenticated && identity.value.token))
+  const label = computed(() => `${identity.value.displayName || '访客'} · ${roleNames[identity.value.role]}`)
+
+  function setSession(next: Omit<CampusIdentity, 'authenticated'>, remember = true) {
+    const full: CampusIdentity = { ...next, authenticated: true }
+    identity.value = full
+    try {
+      sessionStorage.removeItem(storageKey)
+      localStorage.removeItem(storageKey)
+      const target = remember ? localStorage : sessionStorage
+      target.setItem(storageKey, JSON.stringify(full))
+    } catch {
+      // Storage may be full or blocked; keep in-memory session active.
+    }
+  }
+
+  function update(next: Partial<CampusIdentity>) {
+    identity.value = { ...identity.value, ...next }
+    if (!identity.value.authenticated) return
+    try {
+      const target = localStorage.getItem(storageKey) ? localStorage : sessionStorage
+      target.setItem(storageKey, JSON.stringify(identity.value))
+    } catch {
+      // Keep in-memory state usable.
+    }
+  }
+
+  function clearSession() {
+    identity.value = { ...anonymousIdentity }
+    try {
+      sessionStorage.removeItem(storageKey)
+      localStorage.removeItem(storageKey)
+    } catch {
+      // Ignore storage errors during logout.
+    }
+  }
+
+  return { identity, isAuthenticated, label, setSession, update, clearSession }
 }

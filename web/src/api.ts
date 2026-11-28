@@ -1,4 +1,4 @@
-import { useIdentity } from './identity'
+import { useIdentity, type WebRole } from './identity'
 
 export interface AgentResponse {
   success: boolean
@@ -7,17 +7,60 @@ export interface AgentResponse {
   routed_to?: string
 }
 
+export interface LoginSessionResponse {
+  token: string
+  user_id: string
+  session_id: string
+  role: WebRole
+  display_name: string
+  college: string
+  issued_at: string
+  expires_at: string
+}
+
 export type ChatMode = 'wellbeing' | 'academic_interview'
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface ChatStreamResult { providerOnline: boolean; escalated: boolean }
 
 function identityHeaders(): Record<string, string> {
   const { identity } = useIdentity()
-  return {
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'X-User-Id': identity.value.userId,
-    'X-Session-Id': identity.value.sessionId,
+    'X-User-Id': identity.value.userId || 'demo-student',
+    'X-Session-Id': identity.value.sessionId || 'web-session-001',
     'X-User-Role': identity.value.role,
+  }
+  if (identity.value.token) {
+    headers.Authorization = `Bearer ${identity.value.token}`
+  }
+  return headers
+}
+
+/** Authenticate campus credentials and obtain a signed session token. */
+export async function loginAccount(
+  account: string,
+  password: string,
+  role: WebRole,
+  remember = true,
+): Promise<LoginSessionResponse> {
+  return await requestJson<LoginSessionResponse>('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ account, password, role, remember }),
+  }, '身份认证服务暂时不可用')
+}
+
+/** Revoke the active session token on the server. */
+export async function logoutAccount(): Promise<void> {
+  const { identity } = useIdentity()
+  if (!identity.value.token) return
+  try {
+    await fetch('/api/v1/auth/logout', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${identity.value.token}` },
+    })
+  } catch {
+    // Clearing client state proceeds even if backend is temporarily unreachable.
   }
 }
 
@@ -158,20 +201,24 @@ export async function uploadDocumentForNormalize(file: File, docType: string): P
   const form = new FormData()
   form.append('file', file)
   form.append('doc_type', docType)
+  const headers: Record<string, string> = {
+    'X-User-Id': identity.value.userId || 'demo-student',
+    'X-Session-Id': identity.value.sessionId || 'web-session-001',
+    'X-User-Role': identity.value.role,
+  }
+  if (identity.value.token) {
+    headers.Authorization = `Bearer ${identity.value.token}`
+  }
   const response = await fetch('/api/v1/documents/normalize', {
     method: 'POST',
-    headers: {
-      'X-User-Id': identity.value.userId,
-      'X-Session-Id': identity.value.sessionId,
-      'X-User-Role': identity.value.role,
-    },
+    headers,
     body: form,
   })
   if (!response.ok) throw new Error(await readErrorMessage(response, '这份文档没能改成功'))
   return await response.json() as NormalizeResponse
 }
 
-/** 评价聚合：赛题把「用户评分」列进评审维度，这里给出真实数字。 */
+/** 评价聚合：统计各功能模块的用户反馈条目与有用率。 */
 export interface FeedbackTarget {
   target: string
   target_name: string
@@ -214,7 +261,7 @@ export async function feedbackSummary(): Promise<FeedbackSummary> {
   return response.data
 }
 
-/** 规则依据：线下展示时评委最常追问的一页。 */
+/** 规则依据：查询平台各业务规则对应的标准与制度出处。 */
 export interface EvidenceItem {
   rule: string
   how: string

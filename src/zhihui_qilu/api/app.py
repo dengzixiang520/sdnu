@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from zhihui_qilu.api.routes.agent import router as agent_router
+from zhihui_qilu.api.routes.auth import router as auth_router
 from zhihui_qilu.api.routes.chat import router as chat_router
 from zhihui_qilu.api.routes.competition import router as competition_router
 from zhihui_qilu.api.routes.timetable import router as timetable_router
@@ -41,17 +42,18 @@ def create_app(settings: Settings) -> FastAPI:
             await container.speech.close()
             await container.asr.close()
 
-    app = FastAPI(title=settings.app_name, version="0.1.0", debug=settings.debug, lifespan=lifespan)
+    app = FastAPI(title=settings.app_name, version="1.0.0", debug=settings.debug, lifespan=lifespan)
     # Keep container available even before lifespan startup (tests and direct ASGI inspection).
     app.state.container = container
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.web_origin],
         allow_credentials=False,
-        allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", "X-User-Id", "X-Session-Id", "X-User-Role"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Content-Type", "Authorization", "X-User-Id", "X-Session-Id", "X-User-Role"],
     )
     app.include_router(health_router)
+    app.include_router(auth_router)
     app.include_router(agent_router)
     app.include_router(chat_router)
     app.include_router(competition_router)

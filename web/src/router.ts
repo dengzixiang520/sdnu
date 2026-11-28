@@ -1,8 +1,10 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { useIdentity } from './identity'
 
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
+    { path: '/login', name: 'login', component: () => import('./components/LoginPage.vue'), meta: { public: true, section: '身份认证', title: '校园登录' } },
     { path: '/', component: () => import('./components/HomeDashboard.vue'), meta: { section: '总览', title: '今日工作台' } },
     { path: '/wellbeing', component: () => import('./components/WellbeingSpace.vue'), meta: { section: '学生服务', title: '暖心空间' } },
     { path: '/dormitory', component: () => import('./components/DormitoryDesk.vue'), meta: { section: '生活协同', title: '宿舍与日程' } },
@@ -17,4 +19,18 @@ export const router = createRouter({
     { path: '/evidence', component: () => import('./components/EvidencePage.vue'), meta: { section: '依据', title: '每条规则的出处' } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
+})
+
+router.beforeEach((to) => {
+  const { isAuthenticated } = useIdentity()
+  if (!to.meta.public && !isAuthenticated.value) {
+    return {
+      path: '/login',
+      query: to.fullPath && to.fullPath !== '/' ? { redirect: to.fullPath } : undefined,
+    }
+  }
+  if (to.path === '/login' && isAuthenticated.value) {
+    return '/'
+  }
+  return true
 })

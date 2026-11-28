@@ -4,6 +4,7 @@ from zhihui_qilu.agents.router import SuperAgentRouter
 from zhihui_qilu.ai.provider import DeepSeekProvider, OfflineProvider
 from zhihui_qilu.ai.service import CampusConversationService
 from zhihui_qilu.academic_service import AcademicService
+from zhihui_qilu.auth_service import AuthService
 from zhihui_qilu.config import Settings
 from zhihui_qilu.core.security import SecurityIsolationGateway
 from zhihui_qilu.memory.in_memory import InMemoryMemorySystem
@@ -53,6 +54,7 @@ class PlatformContainer:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.audit_events = []
+        self.auth = AuthService(settings.secret_key.get_secret_value())
         self.memory = SqliteMemorySystem(settings.sqlite_memory_path) if settings.memory_backend == "sqlite" else InMemoryMemorySystem()
         self.security_gateway = SecurityIsolationGateway(settings, audit_sink=self.audit_events.append)
         if settings.ai_provider == "deepseek" and settings.ai_api_key is not None:

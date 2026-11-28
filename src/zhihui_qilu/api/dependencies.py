@@ -8,15 +8,18 @@ from zhihui_qilu.core.models import RequestContext
 
 async def get_development_context(
     request: Request,
+    authorization: str | None = Header(default=None),
     x_user_id: str | None = Header(default=None),
     x_session_id: str | None = Header(default=None),
     x_user_role: UserRole = Header(default=UserRole.STUDENT),
 ) -> RequestContext:
-    """Create a request context only in non-production environments.
-
-    This is deliberately a development adapter, not an authentication mechanism.
-    Production deployment must replace it with verified SSO/JWT claims.
-    """
+    """Resolve request identity from a verified bearer token or development headers."""
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization.split(" ", 1)[1].strip()
+        session = request.app.state.container.auth.verify_token(token)
+        if session is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="登录状态已失效，请重新登录")
+        return RequestContext(user_id=session.user_id, session_id=session.session_id, role=session.role)
     if request.app.state.container.settings.environment == "production":
         raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="Production SSO/JWT authentication adapter has not been configured")
     if not x_user_id or not x_session_id:
