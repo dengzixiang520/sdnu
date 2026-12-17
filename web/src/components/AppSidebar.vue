@@ -5,15 +5,18 @@ import {
   PhBookOpenText,
   PhBooks,
   PhCalendarDots,
+  PhChalkboardTeacher,
   PhFileText,
   PhHeart,
   PhHouse,
   PhList,
   PhPushPin,
   PhRocketLaunch,
+  PhShieldCheck,
   PhTrophy,
   PhX,
 } from '@phosphor-icons/vue'
+import { useIdentity } from '../identity'
 
 interface NavItem {
   path: string
@@ -40,6 +43,7 @@ function loadPinned(): boolean {
 }
 
 const route = useRoute()
+const { identity } = useIdentity()
 const hovered = ref(false)
 const pinned = ref(loadPinned())
 const mobileOpen = ref(false)
@@ -55,7 +59,7 @@ function togglePin() {
   }
 }
 
-const groups: NavGroup[] = [
+const baseGroups: NavGroup[] = [
   {
     id: 'home',
     title: '卷首',
@@ -83,6 +87,36 @@ const groups: NavGroup[] = [
     ],
   },
 ]
+
+const groups = computed<NavGroup[]>(() => {
+  const role = identity.value.role
+  if (role === 'administrator') {
+    return [
+      {
+        id: 'governance',
+        title: '治理',
+        items: [
+          { path: '/admin', icon: PhShieldCheck, label: '管理控制台', hint: '审核与审计' },
+          { path: '/counselor', icon: PhChalkboardTeacher, label: '辅导员台账', hint: '预警与寄语' },
+        ],
+      },
+      ...baseGroups,
+    ]
+  }
+  if (role === 'counselor') {
+    return [
+      {
+        id: 'counselor',
+        title: '育人',
+        items: [
+          { path: '/counselor', icon: PhChalkboardTeacher, label: '辅导员工作台', hint: '预警与台账' },
+        ],
+      },
+      ...baseGroups,
+    ]
+  }
+  return baseGroups
+})
 
 function isActive(path: string) {
   return path === '/' ? route.path === '/' : route.path.startsWith(path)

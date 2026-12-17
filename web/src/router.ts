@@ -18,6 +18,8 @@ export const router = createRouter({
     { path: '/documents', component: () => import('./components/DocumentWorkshop.vue'), meta: { section: '效率工具', title: '文档工坊' } },
     { path: '/points', component: () => import('./components/PointsCenter.vue'), meta: { section: '成长激励', title: '积分中心' } },
     { path: '/evidence', component: () => import('./components/EvidencePage.vue'), meta: { section: '依据', title: '每条规则的出处' } },
+    { path: '/counselor', component: () => import('./components/CounselorDesk.vue'), meta: { section: '育人协同', title: '辅导员工作台' } },
+    { path: '/admin', component: () => import('./components/AdminConsole.vue'), meta: { section: '平台治理', title: '管理员控制台' } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

@@ -318,3 +318,58 @@ export async function loadFiveDimensions(userId: string): Promise<FiveDimensionS
   )
   return response.data
 }
+
+export interface CounselorSummaryPayload {
+  operator: { user_id: string; role: string }
+  alerts: Array<Record<string, unknown>>
+  bookings: Array<Record<string, unknown>>
+  wall_messages: Array<Record<string, unknown>>
+  feedback: { total: number; helpful_rate?: number; recent?: Array<Record<string, unknown>> }
+  privacy_boundary: string
+}
+
+export async function fetchCounselorSummary(): Promise<CounselorSummaryPayload> {
+  const response = await requestJson<{ success: boolean; data: CounselorSummaryPayload }>(
+    '/api/v1/admin/counselor-summary',
+    { headers: identityHeaders() },
+    '当前账号暂无辅导员工作台访问权限',
+  )
+  return response.data
+}
+
+export interface AdminOverviewPayload {
+  operator: { user_id: string; role: string }
+  accounts: Array<{ user_id: string; display_name: string; role: string; role_label: string; college: string }>
+  pending_competitions: Array<Record<string, unknown>>
+  exchange_products: Array<Record<string, unknown>>
+  leaderboard: Array<Record<string, unknown>>
+  feedback: { total: number; helpful_rate?: number; recent?: Array<Record<string, unknown>> }
+  audit_events: Array<Record<string, unknown>>
+  role_matrix: Array<{ role: string; label: string; entry_route: string; scope: string; capabilities: string }>
+}
+
+export async function fetchAdminOverview(): Promise<AdminOverviewPayload> {
+  const response = await requestJson<{ success: boolean; data: AdminOverviewPayload }>(
+    '/api/v1/admin/overview',
+    { headers: identityHeaders() },
+    '仅管理员可读取平台管理控制台数据',
+  )
+  return response.data
+}
+
+export async function awardCompetitionPoints(payload: {
+  user_id: string
+  user_name: string
+  award_level: string
+  competition_name: string
+}): Promise<{ success: boolean; message?: string; data?: Record<string, unknown> }> {
+  return await requestJson<{ success: boolean; message?: string; data?: Record<string, unknown> }>(
+    '/api/v1/points/competition',
+    {
+      method: 'POST',
+      headers: identityHeaders(),
+      body: JSON.stringify(payload),
+    },
+    '积分发放失败，请确认已使用管理员账号登录',
+  )
+}

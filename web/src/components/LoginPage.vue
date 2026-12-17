@@ -425,9 +425,15 @@ async function handleSubmit() {
       }
     }
 
+    const roleHome =
+      session.role === 'administrator'
+        ? '/admin'
+        : session.role === 'counselor'
+          ? '/counselor'
+          : '/'
     const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
       ? route.query.redirect
-      : '/'
+      : roleHome
     setTimeout(() => {
       router.replace(redirect)
     }, 680)

@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from zhihui_qilu.api.routes.admin import router as admin_router
 from zhihui_qilu.api.routes.agent import router as agent_router
 from zhihui_qilu.api.routes.auth import router as auth_router
 from zhihui_qilu.api.routes.chat import router as chat_router
@@ -54,6 +55,7 @@ def create_app(settings: Settings) -> FastAPI:
     )
     app.include_router(health_router)
     app.include_router(auth_router)
+    app.include_router(admin_router)
     app.include_router(agent_router)
     app.include_router(chat_router)
     app.include_router(competition_router)

@@ -164,6 +164,24 @@ class AuthService:
         self._revoked.add(token)
         return True
 
+    def list_accounts(self) -> list[dict[str, str]]:
+        """Return non-sensitive campus account summaries for administrator inspection."""
+        role_labels = {
+            UserRole.STUDENT: "学生",
+            UserRole.COUNSELOR: "辅导员",
+            UserRole.ADMINISTRATOR: "管理员",
+        }
+        return [
+            {
+                "user_id": rec.user_id,
+                "display_name": rec.display_name,
+                "role": rec.role.value,
+                "role_label": role_labels[rec.role],
+                "college": rec.college,
+            }
+            for rec in self._accounts.values()
+        ]
+
     def _sign(self, payload: dict[str, object]) -> str:
         raw = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
         body_b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
